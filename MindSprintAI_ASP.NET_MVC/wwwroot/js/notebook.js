@@ -3,7 +3,6 @@
 // nghe tổng quan), Gia sư (giải bài, kiểm tra bài làm, tự luyện, lập trình), nói để nhập và nghe đọc. Nội dung hiện bằng
 // MindSprintText.markdown (Markdown + công thức KaTeX như nhóm). Không có JS thì các form thường vẫn chạy.
 (() => {
-    document.querySelectorAll('[data-autosubmit]').forEach(el => el.addEventListener('change', () => el.form.requestSubmit()));
     const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
     const thread = document.getElementById('nb-thread');
     if (!thread || !tokenInput) return;

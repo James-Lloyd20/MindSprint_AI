@@ -7,7 +7,10 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record AdminStats(int Users, int Classes, int Assignments, int Attempts);
 public record AdminUser(ApplicationUser User, AccountLock? Lock);
-public record AdminUsersPage(List<AdminUser> Rows, string Search, int Page, int Total, AdminStats Stats);
+public record AdminUsersPage(List<AdminUser> Rows, string Search, int Page, int Total, AdminStats Stats, int PageSize = AdminService.DefaultPageSize)
+{
+    public int TotalPages => Math.Max(1, (Total + PageSize - 1) / PageSize);
+}
 
 public class AdminService(AppDbContext db, TimeProvider clock)
 {
@@ -18,22 +21,26 @@ public class AdminService(AppDbContext db, TimeProvider clock)
         if (await db.AccountLocks.AnyAsync(x => x.UserId == userId && x.UnlockedAt == null && x.StartsAt <= now && (x.EndsAt == null || x.EndsAt > now))) throw new ForbiddenException();
     }
 
-    public async Task<AdminUsersPage> UsersAsync(string adminId, string? search, int page)
+    public const int DefaultPageSize = 20;
+    public static readonly int[] PageSizes = [10, 20, 50];
+    public static int CleanPageSize(int size) => PageSizes.Contains(size) ? size : DefaultPageSize;
+
+    public async Task<AdminUsersPage> UsersAsync(string adminId, string? search, int page, int size = DefaultPageSize)
     {
         await EnsureAsync(db, adminId, clock.GetUtcNow().UtcDateTime);
         if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedUsers, "User", "", adminId); // (NK3)
         var now = clock.GetUtcNow().UtcDateTime;
-        search = (search ?? "").Trim(); page = Math.Max(1, page);
+        search = (search ?? "").Trim(); page = Math.Max(1, page); size = CleanPageSize(size);
         var query = db.Users.AsNoTracking().Where(u => !u.IsGuest && (search == "" || u.DisplayName.Contains(search) || u.Email!.Contains(search)));
         var total = await query.CountAsync();
-        page = Math.Min(page, Math.Max(1, (total + 19) / 20));
-        var users = await query.OrderBy(u => u.DisplayName).ThenBy(u => u.Id).Skip((page - 1) * 20).Take(20).ToListAsync();
+        page = Math.Min(page, Math.Max(1, (total + size - 1) / size));
+        var users = await query.OrderBy(u => u.DisplayName).ThenBy(u => u.Id).Skip((page - 1) * size).Take(size).ToListAsync();
         var ids = users.Select(u => u.Id).ToList();
         var locks = await db.AccountLocks.AsNoTracking().Where(x => ids.Contains(x.UserId) && x.UnlockedAt == null
             && x.StartsAt <= now && (x.EndsAt == null || x.EndsAt > now)).OrderByDescending(x => x.Kind).ThenByDescending(x => x.Id).ToListAsync();
         return new(users.Select(u => new AdminUser(u, locks.FirstOrDefault(x => x.UserId == u.Id))).ToList(), search, page, total,
             new(await db.Users.CountAsync(u => !u.IsGuest), await db.Classrooms.CountAsync(), await db.Assignments.CountAsync(),
-                await db.Attempts.CountAsync(at => at.Participant.User != null && !at.Participant.User.IsGuest)));
+                await db.Attempts.CountAsync(at => at.Participant.User != null && !at.Participant.User.IsGuest)), size);
     }
 
     public async Task<ApplicationUser> UserAsync(string id, string adminId)

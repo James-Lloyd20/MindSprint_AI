@@ -25,11 +25,11 @@ public class AdminController(AdminService admin, AccountLockService locks, Conte
         Success(InvitationService.SentMessage);
         return RedirectToAction(nameof(ClassTransfers));
     }
-    public async Task<IActionResult> Index(string? search, int page = 1)
+    public async Task<IActionResult> Index(string? search, int page = 1, int size = AdminService.DefaultPageSize)
     {
         ViewData["PendingUnhideCount"] = await unhide.PendingCountAsync(UserId);
         ViewData["DemoJob"] = HttpContext.RequestServices.GetService<DemoJobRunner>()?.Current;
-        return View(await admin.UsersAsync(UserId, search, page));
+        return View(await admin.UsersAsync(UserId, search, page, size));
     }
 
     // Dữ liệu mẫu lớp học (17/11): lớp mẫu thuộc chính quản trị viên đang bấm. Chạy nền vì lâu hơn giới hạn chờ của nginx.

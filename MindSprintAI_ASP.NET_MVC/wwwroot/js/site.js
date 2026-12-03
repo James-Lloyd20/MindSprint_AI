@@ -1,6 +1,8 @@
 ﻿// Form có data-confirm hỏi lại trước khi gửi. Câu hỏi đọc từ thuộc tính (đã mã hóa HTML),
 // không ghép chuỗi vào JavaScript, nên tên do người dùng đặt không chạy được thành mã.
 // Dùng hộp Bootstrap thay confirm(): một số trình duyệt nhúng/webview tự trả "Hủy" mà không hiện hộp thoại.
+// Ô chọn có data-autosubmit gửi form ngay khi đổi (số dòng mỗi trang, sổ tay đang mở); không có JS thì dùng nút trong <noscript>.
+document.addEventListener('change', e => { if (e.target.matches?.('[data-autosubmit]')) e.target.form?.requestSubmit(); });
 (() => {
     let modal, pending;
     function dialog() {

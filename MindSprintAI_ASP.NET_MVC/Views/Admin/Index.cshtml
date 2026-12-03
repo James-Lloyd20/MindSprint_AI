@@ -35,9 +35,23 @@
 <form method="get" class="d-flex flex-wrap gap-2 mb-3">
     <label for="search" class="form-label">Tìm tên hoặc email</label>
     <input id="search" name="search" value="@Model.Search" maxlength="200" class="form-control w-auto" placeholder="Tên hoặc email" />
+    <input type="hidden" name="size" value="@Model.PageSize" />
     <button class="btn btn-primary">Tìm</button>
 </form>
-<p>@Model.Total người dùng · Trang @Model.Page</p>
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-end mb-2">
+    <p class="mb-0">@Model.Total người dùng · Trang @Model.Page/@Model.TotalPages</p>
+    @* Số dòng mỗi trang tách riêng khỏi ô tìm: chọn là tải lại ngay, giữ từ khóa đang tìm, về trang 1. *@
+    <form method="get" class="d-flex gap-2 align-items-end">
+        <input type="hidden" name="search" value="@Model.Search" />
+        <div>
+            <label for="page-size" class="form-label small mb-0">Hiển thị mỗi trang</label>
+            <select id="page-size" name="size" class="form-select form-select-sm w-auto" data-autosubmit>
+                @foreach (var size in AdminService.PageSizes) { <option value="@size" selected="@(size == Model.PageSize)">@size</option> }
+            </select>
+        </div>
+        <noscript><button class="btn btn-sm btn-secondary">Áp dụng</button></noscript>
+    </form>
+</div>
 <div class="table-responsive"><table class="table align-middle">
     <thead><tr><th>Tên / Email</th><th>Tạo lúc (VN)</th><th>Trạng thái</th><th>Khóa</th><th>Quyền quản trị viên</th></tr></thead>
     <tbody>
@@ -72,7 +86,5 @@
     }
     </tbody>
 </table></div>
-<nav class="d-flex gap-3" aria-label="Phân trang người dùng">
-    @if (Model.Page > 1) { <a asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Trang trước</a> }
-    @if (Model.Page * 20 < Model.Total) { <a asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Trang sau</a> }
-</nav>
+<partial name="_Pager" model='new PagerModel(Model.Page, Model.TotalPages, n => Url.Action("Index", new { search = Model.Search.Length > 0 ? Model.Search : null, page = n,
+    size = Model.PageSize == AdminService.DefaultPageSize ? (int?)null : Model.PageSize }) ?? "", "Phân trang người dùng")' />
