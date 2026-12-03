@@ -174,8 +174,8 @@ public class Tang5c1Tests
         Assert.True(await h.Classrooms.IsMainLecturerAsync(s.Room.Id, s.Lecturer));
         Assert.Equal(ClassTransferStatus.Declined, (await h.Db.ClassTransfers.AsNoTracking().SingleAsync(t => t.Id == row.Id)).Status);
         Assert.False(await h.Db.StudySets.AnyAsync(x => x.OwnerId == target.Id));
-        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == target.Id));
-        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == s.Lecturer));
+        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == target.Id && n.Type != NotificationType.NewAssignment));
+        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == s.Lecturer && n.Type != NotificationType.NewAssignment));
     }
 
     [Theory]
@@ -399,7 +399,7 @@ public class Tang5c1Tests
         h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(2);
         await identity.Locks.ExpireAsync(target.Id); await identity.Locks.ExpireAsync(target.Id);
         Assert.Null(await identity.Locks.ActiveAsync(target.Id));
-        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == target.Id));
+        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == target.Id && n.Type != NotificationType.NewAssignment));
     }
 
     [Fact]
@@ -411,7 +411,7 @@ public class Tang5c1Tests
         await Assert.ThrowsAsync<BusinessException>(() => Transfers(h).DecideAsync(row.Id, true, target.Id));
         Assert.True(await h.Classrooms.IsMainLecturerAsync(s.Room.Id, s.Lecturer));
         Assert.False(await h.Db.StudySets.AnyAsync(x => x.OwnerId == target.Id));
-        Assert.Equal(1, await h.Db.Notifications.CountAsync(n => n.UserId == target.Id));
+        Assert.Equal(1, await h.Db.Notifications.CountAsync(n => n.UserId == target.Id && n.Type != NotificationType.NewAssignment));
     }
 
     [Fact]
@@ -497,7 +497,7 @@ public class Tang5c1Tests
         var results = await Task.WhenAll(Offer(first), Offer(second));
         Assert.Single(results, x => x);
         Assert.Equal(1, await h.Db.ClassTransfers.CountAsync(t => t.ClassroomId == s.Room.Id && t.Status == ClassTransferStatus.Pending));
-        Assert.Equal(1, await h.Db.Notifications.CountAsync(n => n.UserId == receiver.Id));
+        Assert.Equal(1, await h.Db.Notifications.CountAsync(n => n.UserId == receiver.Id && n.Type != NotificationType.NewAssignment));
     }
 
     [Fact]

@@ -58,6 +58,7 @@ else
             NotificationType.DeviceChange => ("monitor-smartphone", "var(--warn)", "Xin chuyển thiết bị"),
             NotificationType.ScreenLeave => ("eye", "var(--pink)", "Rời màn hình"),
             NotificationType.ContentReview => ("book-check", "var(--blue)", "Xem xét bộ học"),
+            NotificationType.NewAssignment => ("notebook-pen", "var(--blue)", "Bài mới"),
             _ => ("bell", "var(--acid)", "Thông báo")
         };
         <li class="notif-item @(unread ? "is-unread" : "is-read")">

@@ -102,7 +102,7 @@ public sealed class AiAssistantService(AppDbContext db, TimeProvider clock, User
         if (answer.Answer.Contains(key, StringComparison.Ordinal) || answer.Citations.Any(c => c.Quote?.Contains(key, StringComparison.Ordinal) == true))
             throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại.");
         var grounded = SourceGrounding.Validate(answer, chunks, question);
-        // Kiểm lại sau mạng: setting/khóa thi/quyền có thể đổi trong 30 giây chờ Gemini.
+        // Kiểm lại sau mạng: setting/khóa thi/quyền có thể đổi trong lúc chờ Gemini (tối đa GeminiClient.AskTimeout).
         db.ChangeTracker.Clear();
         a = await AssignmentAsync(id, userId); await EnsureContentAsync(a, userId);
         refusal = await RefusalAsync(a, userId); if (refusal != null) throw new BusinessException(refusal);

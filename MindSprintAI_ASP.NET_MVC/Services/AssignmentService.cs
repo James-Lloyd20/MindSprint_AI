@@ -64,6 +64,18 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         return endedAt == null || m.JoinedAt < endedAt;
     }
 
+    // Người dùng chốt 03/12/2026: báo chuông "bài mới" cho đúng học viên được giao (bài ôn tập lúc giao, bài kiểm tra lúc bắt đầu).
+    // Chỉ thêm vào DbContext (lưu cùng giao dịch của bên gọi); bên gọi đẩy số chưa đọc sau khi commit.
+    private async Task<string[]> NotifyNewAsync(Assignment a, string text)
+    {
+        var members = await db.ClassMembers.Where(m => m.ClassroomId == a.ClassroomId && m.Role == ClassRole.Student && m.Status == ClassMemberStatus.Active).ToListAsync();
+        var learners = members.Where(m => IsAssignedTo(a, m)).Select(m => m.UserId).Distinct().ToArray();
+        var notices = new NotificationService(db, clock, notifier);
+        foreach (var learner in learners)
+            await notices.AddAsync(learner, NotificationType.NewAssignment, new(text, $"/Learn/Assignment/{a.Id}", a.ClassroomId, AssignmentId: a.Id));
+        return learners;
+    }
+
     public Task<Assignment> CreatePracticeAsync(int classroomId, int quizId, PracticeSettings s, string userId) =>
         CreateAsync(classroomId, quizId, s, AssignmentMode.Practice, null, userId);
 
@@ -128,8 +140,12 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         await codes.IssueAsync(JoinCodeTarget.Assignment, a.Id);
         await new UserSettingPresetService(db, clock).SaveAssignmentAsync(a, userId);
         db.Audit?.Add(AuditAction.AssignmentCreated, "Assignment", a.Id, userId, resolveTarget: () => a.Id.ToString()); // (NK3)
+        // Bài ôn tập: báo ngay lúc giao; bài Kiểm tra báo lúc GV bấm Bắt đầu (StartTestAsync).
+        var notified = mode == AssignmentMode.Practice ? await NotifyNewAsync(a, "Bài mới: " + (quiz?.Title ?? set.Title)
+            + (a.OpensAt > Now ? $", mở lúc {VnTime.Format(a.OpensAt)}" : "") + (a.DueAt != null ? $", hạn {VnTime.Format(a.DueAt)}" : "") + ".") : [];
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        await new NotificationService(db, clock, notifier).PushAsync(notified);
         return a;
     }
 
@@ -155,9 +171,12 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         a.TestStartedAt = Now;
         a.TestEndsAt = a.TestStartedAt.Value.AddMinutes(a.DurationMinutes!.Value);
         db.Audit?.Add(AuditAction.TestStarted, "Assignment", assignmentId, userId); // (NK3)
+        var title = a.PaperTitle ?? await db.Quizzes.Where(q => q.Id == a.QuizId).Select(q => q.Title).SingleOrDefaultAsync() ?? "Bài kiểm tra";
+        var notified = await NotifyNewAsync(a, $"Bài kiểm tra đã bắt đầu: {title}. Làm trong {a.DurationMinutes} phút, kết thúc lúc {VnTime.Format(a.TestEndsAt)}.");
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateConcurrencyException) { throw new BusinessException("Bài Kiểm tra đã được bắt đầu ở trang khác. Hãy tải lại."); }
         await transaction.CommitAsync();
+        await new NotificationService(db, clock, notifier).PushAsync(notified);
         await notifier.TestStartedAsync(assignmentId);
         await notifier.LecturersAsync(assignmentId);
     }

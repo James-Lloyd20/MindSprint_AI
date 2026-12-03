@@ -43,7 +43,7 @@ public class MoLaiOnTapTests
         Assert.Equal(AttemptKind.Normal, attempt.Kind);
         Assert.False(attempt.ExcludeFromGradebook);
         Assert.Equal(due, attempt.DeadlineAt);
-        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student);
+        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student && n.Type != NotificationType.NewAssignment);
         Assert.Contains("đã được mở lại để ôn tập", NotificationService.Payload(notice).Text);
         Assert.Contains(VnTime.Format(due), NotificationService.Payload(notice).Text);
         Assert.True(await h.Db.AssignmentChanges.AnyAsync(c => c.AssignmentId == s.Assignment.Id && c.Field == "ReopenPractice"));
@@ -61,7 +61,7 @@ public class MoLaiOnTapTests
         await h.Assignments.ReopenPracticeAsync(s.Assignment.Id, null, null, s.Lecturer);
         Assert.Null(s.Assignment.DueAt);
         Assert.Equal(code.Code, (await h.Codes.GetActiveAsync(JoinCodeTarget.Assignment, s.Assignment.Id))!.Code);
-        Assert.Contains("Không có hạn.", NotificationService.Payload(await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student)).Text);
+        Assert.Contains("Không có hạn.", NotificationService.Payload(await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student && n.Type != NotificationType.NewAssignment)).Text);
     }
 
     [Fact]

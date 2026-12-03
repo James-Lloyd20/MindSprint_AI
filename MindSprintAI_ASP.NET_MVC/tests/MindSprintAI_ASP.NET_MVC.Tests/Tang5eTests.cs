@@ -141,7 +141,7 @@ public class Tang5ePureTests
     public async Task TimeoutKhongKemExceptionGoc()
     {
         var error = await Assert.ThrowsAsync<BusinessException>(() => Client(new() { Timeout = true }).AskAsync("secret", [], "hỏi", null));
-        Assert.Contains("30 giây", error.Message); Assert.DoesNotContain("secret", error.ToString()); Assert.Null(error.InnerException);
+        Assert.Contains("60 giây", error.Message); Assert.DoesNotContain("secret", error.ToString()); Assert.Null(error.InnerException);
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public class Tang5ePureTests
         var factory = provider.GetRequiredService<IHttpClientFactory>();
         // Hỏi đáp/kiểm tra key tự đặt hạn 30 giây; kết nối chung 120 giây cho việc tạo nội dung dài (nhóm cho 150).
         Assert.Equal(GeminiClient.LongTimeout, factory.CreateClient(nameof(GeminiClient)).Timeout);
-        Assert.Equal((TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(120)), (GeminiClient.AskTimeout, GeminiClient.LongTimeout));
+        Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)), (GeminiClient.AskTimeout, GeminiClient.LongTimeout)); // 03/12: 30 → 60
     }
 
     [Fact]

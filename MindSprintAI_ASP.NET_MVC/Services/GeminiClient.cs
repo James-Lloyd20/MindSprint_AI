@@ -27,7 +27,10 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
     // Thời gian chờ: hỏi đáp có trích dẫn (QuizEdu) và kiểm tra key giữ 30 giây; việc tạo nội dung dài chuyển từ nhóm (Studio, Gia sư,
     // gợi ý, tạo thẻ/câu hỏi, đọc ảnh) chờ tới 120 giây — nhóm cho 150 (Gemini:TotalTimeoutSeconds). Đo 15/11/2026 với
     // gemini-3.6-flash: Studio 14–18 giây lúc bình thường, có lúc vượt 30 giây nên trước đây báo "quá lâu".
-    public static readonly TimeSpan AskTimeout = TimeSpan.FromSeconds(30), LongTimeout = TimeSpan.FromSeconds(120);
+    // Người dùng chốt 03/12/2026: hỏi đáp 30 → 60 giây. Đo 19/11: câu hỏi mới ~27 giây (sát/vượt 30, lúc được lúc báo quá giờ);
+    // hỏi lại cùng câu ~6 giây.
+    public static readonly TimeSpan AskTimeout = TimeSpan.FromSeconds(60), LongTimeout = TimeSpan.FromSeconds(120);
+    private static readonly string AskTooSlow = $"Gemini phản hồi quá {AskTimeout.TotalSeconds:0} giây";
     private static CancellationTokenSource AskBudget(CancellationToken outer)
     {
         var budget = CancellationTokenSource.CreateLinkedTokenSource(outer);
@@ -78,7 +81,7 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
             return result;
         }
         // Không giữ inner exception hoặc nội dung trả về: có thể chứa bí mật từ dịch vụ ngoài.
-        catch (OperationCanceledException) { throw new BusinessException("Gemini phản hồi quá 30 giây hoặc yêu cầu đã dừng. Vui lòng thử lại."); }
+        catch (OperationCanceledException) { throw new BusinessException(AskTooSlow + " hoặc yêu cầu đã dừng. Vui lòng thử lại."); }
         catch (HttpRequestException) { throw new BusinessException("Không kết nối được Gemini. Vui lòng thử lại sau."); }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
         { throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại."); }
@@ -98,7 +101,7 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
             using var response = await http.SendAsync(request, cancellationToken);
             await EnsureOkAsync(response, cancellationToken);
         }
-        catch (OperationCanceledException) { throw new BusinessException("Gemini phản hồi quá 30 giây. Vui lòng thử lại."); }
+        catch (OperationCanceledException) { throw new BusinessException(AskTooSlow + ". Vui lòng thử lại."); }
         catch (HttpRequestException) { throw new BusinessException("Không kết nối được Gemini. Vui lòng thử lại sau."); }
     }
 

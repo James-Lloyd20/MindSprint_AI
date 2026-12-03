@@ -171,10 +171,12 @@ public class Tang5c2Tests
     {
         using var h = new Harness(); var s = await h.ScenarioAsync();
         var at = await h.Attempts.StartAsync(s.Assignment.Id, s.Student);
+        // Thông báo "bài mới" lúc giao (03/12) không thuộc ca này: đánh dấu đã đọc để đếm đúng thông báo cộng giờ.
+        await h.Db.Notifications.Where(n => n.UserId == s.Student).ExecuteUpdateAsync(u => u.SetProperty(n => n.ReadAt, h.Clock.UtcNow));
         var recorder = new AdjustmentRecorder(h, s.Assignment.Id, s.Student, at.Id); h.Notifier = recorder;
         await h.Assignments.ChangeExtraMinutesAsync(s.Assignment.Id, s.Student, 25, "Mất điện", s.Lecturer);
         Assert.Equal(["deadline-changed", "notification", "lecturers-changed"], recorder.Events);
-        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student);
+        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student && n.Type != NotificationType.NewAssignment);
         Assert.Equal($"Giảng viên đã cộng thêm 25 phút cho bạn ở bài {s.Quiz.Title}: Mất điện", NotificationService.Payload(notice).Text);
         var change = await h.Db.AssignmentChanges.SingleAsync(c => c.AssignmentId == s.Assignment.Id && c.Field.EndsWith(".ExtraMinutes"));
         Assert.Equal("0", change.OldValue); Assert.Equal("25", change.NewValue); Assert.Equal("Mất điện", change.Reason);
@@ -190,7 +192,7 @@ public class Tang5c2Tests
         s.Assignment.Mode = mode; s.Assignment.AnswersPublishedAt = h.Clock.UtcNow; await h.Db.SaveChangesAsync();
         var error = await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.ChangeExtraMinutesAsync(s.Assignment.Id, s.Student, 20, "Lý do", s.Lecturer));
         Assert.Contains("Đáp án đã công bố", error.Message);
-        Assert.False(await h.Db.Notifications.AnyAsync(n => n.UserId == s.Student));
+        Assert.False(await h.Db.Notifications.AnyAsync(n => n.UserId == s.Student && n.Type != NotificationType.NewAssignment));
     }
 
     [Theory]
@@ -282,7 +284,7 @@ public class Tang5c2Tests
         else await h.Assignments.ChangeMaxAttemptsAsync(s.Assignment.Id, 2, "Luyện thêm", s.Lecturer);
         var page = await h.Attempts.GetAssignmentPageAsync(s.Assignment.Id, s.Student);
         Assert.Equal(1, page.RemainingAttempts); Assert.True(page.CanStart);
-        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student);
+        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student && n.Type != NotificationType.NewAssignment);
         Assert.Equal($"Bạn được thêm 1 lượt ở bài {s.Quiz.Title}", NotificationService.Payload(notice).Text);
         var second = await h.Attempts.StartAsync(s.Assignment.Id, s.Student); Assert.NotEqual(first.Id, second.Id);
         await h.Attempts.FinishAsync(second.Id, s.Student);
@@ -333,7 +335,7 @@ public class Tang5c2Tests
         h.Db.ClassMembers.Add(new() { ClassroomId = s.Room.Id, UserId = assistant, Role = ClassRole.AssistantLecturer,
             Status = ClassMemberStatus.Active, JoinedAt = h.Clock.UtcNow }); await h.Db.SaveChangesAsync();
         await h.Assignments.ChangeMaxAttemptsAsync(s.Assignment.Id, 4, "Thêm cho lớp", assistant);
-        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student);
+        var notice = await h.Db.Notifications.SingleAsync(n => n.UserId == s.Student && n.Type != NotificationType.NewAssignment);
         Assert.Contains("thêm 1 lượt", NotificationService.Payload(notice).Text);
         await h.Assignments.ChangeExtraAttemptsAsync(s.Assignment.Id, s.Student, 2, "Thêm riêng", assistant);
         var p = await h.Db.Participants.SingleAsync(p => p.AssignmentId == s.Assignment.Id && p.UserId == s.Student);
@@ -483,7 +485,7 @@ internal sealed class AdjustmentRecorder(Harness h, int assignmentId, string lea
         var at = await fresh.Attempts.Include(a => a.Participant).ThenInclude(p => p.Assignment).SingleAsync(a => a.Id == attemptId);
         Assert.Equal(25, at.Participant.ExtraMinutes);
         Assert.Equal(AttemptRules.DeadlineFor(at.Participant.Assignment, at.Participant), at.DeadlineAt);
-        Assert.True(await fresh.Notifications.AnyAsync(n => n.UserId == learner));
+        Assert.True(await fresh.Notifications.AnyAsync(n => n.UserId == learner && n.Type != NotificationType.NewAssignment)); // bỏ thông báo "bài mới" có sẵn từ lúc giao
         Events.Add(name);
     }
     public Task AttemptAsync(long id, string eventName, LearnNotice notice)

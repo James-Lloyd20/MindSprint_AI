@@ -170,7 +170,7 @@ public class Tang7d2Tests
         h.Clock.UtcNow = new(2026, 11, 9, 0, 0, 0, DateTimeKind.Utc);
         await services.Reminders.RunAsync();
         Assert.Equal(new long[] { 20261108, 20261109 }, await h.Db.Reminders.Where(r => r.UserId == user.Id).OrderBy(r => r.TargetId).Select(r => r.TargetId).ToArrayAsync());
-        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == user.Id));
+        Assert.Equal(2, await h.Db.Notifications.CountAsync(n => n.UserId == user.Id && n.Type != NotificationType.NewAssignment));
         Assert.DoesNotContain(services.Email.Sent, e => e.To == user.Email);
     }
 
@@ -281,6 +281,6 @@ public class Tang7d2Tests
         await h.Db.SaveChangesAsync(); var services = new Tang7cServices(h);
         await services.Reminders.RunAsync(); await services.Reminders.RunAsync();
         Assert.Equal(201, await h.Db.Reminders.CountAsync(r => users.Contains(r.UserId) && r.Kind == ReminderKind.SrsDue));
-        Assert.Equal(201, await h.Db.Notifications.CountAsync(n => users.Contains(n.UserId)));
+        Assert.Equal(201, await h.Db.Notifications.CountAsync(n => users.Contains(n.UserId) && n.Type != NotificationType.NewAssignment));
     }
 }

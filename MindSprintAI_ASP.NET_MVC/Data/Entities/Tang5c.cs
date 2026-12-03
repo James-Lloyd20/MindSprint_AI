@@ -1,6 +1,6 @@
 namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 
-public enum NotificationType { Assistant = 1, Transfer = 2, Promotion = 3, Retake = 4, Regrade = 5, AccountLock = 6, ExtraMinutes = 7, ExtraAttempts = 8, Reminder = 9, NewDevice = 10, DeviceChange = 11, ScreenLeave = 12, ContentReview = 13 }
+public enum NotificationType { Assistant = 1, Transfer = 2, Promotion = 3, Retake = 4, Regrade = 5, AccountLock = 6, ExtraMinutes = 7, ExtraAttempts = 8, Reminder = 9, NewDevice = 10, DeviceChange = 11, ScreenLeave = 12, ContentReview = 13, NewAssignment = 14 }
 public enum ClassTransferStatus { Pending = 1, Accepted = 2, Cancelled = 3, Declined = 4, Expired = 5 }
 
 public class Notification

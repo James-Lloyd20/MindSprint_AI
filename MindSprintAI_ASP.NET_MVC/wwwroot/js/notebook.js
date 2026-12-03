@@ -95,6 +95,9 @@
     const ask = async question => {
         const button = askForm.querySelector('button.btn-primary');
         busy(button, true);
+        // Câu hỏi mới có thể mất tới gần 1 phút (Gemini đọc nguồn rồi trích dẫn): báo đang làm để người dùng không bấm lại.
+        const waiting = Object.assign(document.createElement('p'), { className: 'nb-waiting small text-muted', textContent: 'AI đang đọc nguồn và trả lời… Câu hỏi mới có thể mất tới 1 phút.' });
+        waiting.setAttribute('role', 'status'); thread?.append(waiting);
         try {
             const res = await post(askForm.dataset.json, { question });
             const turn = { q: question, a: res.answer, cites: res.citations };
@@ -103,7 +106,7 @@
             askForm.elements.question.value = '';
             thread.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch (e) { errorBox(thread, e.message); }
-        finally { busy(button, false); }
+        finally { busy(button, false); waiting.remove(); }
     };
     askForm?.addEventListener('submit', e => { e.preventDefault(); const q = askForm.elements.question.value.trim(); if (q) ask(q); });
     document.querySelectorAll('[data-quick-ask]').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); ask(btn.form.elements.question.value); }));
