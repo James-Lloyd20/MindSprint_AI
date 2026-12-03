@@ -4,7 +4,6 @@
 @model VocabTopicPage?
 @{
     ViewData["Title"] = "Game ghép thẻ";
-    // Game ghép cặp của nhóm (script.js startGame/handleGameCardClick): 3–6 cặp ngẫu nhiên, cột từ / cột nghĩa, đồng hồ 0,1 giây, kỷ lục theo chủ đề.
     var cards = Model?.Cards.Select(c => new { q = c.Question, a = c.Answer }).ToList();
 }
 <header class="page-head">

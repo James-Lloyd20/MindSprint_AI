@@ -40,8 +40,6 @@ public class RetakeService(AppDbContext db, AssignmentService assignments, Attem
         await assignments.GetForLecturerAsync(assignmentId, userId);
         var list = await db.RetakeRequests.Include(r => r.Participant).ThenInclude(p => p.User)
             .Where(r => r.Participant.AssignmentId == assignmentId).OrderByDescending(r => r.CreatedAt).ToListAsync();
-        // Tài khoản 2 rà 13/11/2026: trước đây đánh dấu hết hạn rồi lưu mà không khóa → có thể ghi đè lần "Bắt đầu làm lại" đúng giây cuối
-        // hoặc nhãn hoàn thành học viên vừa ghi. Nay chỉ người có quyền làm lại đã quá hạn mới được xử lý, bằng khóa học viên như các đường khác.
         var changed = false;
         foreach (var p in list.Select(r => r.Participant).Distinct().Where(p => p.RetakeRequests.Any(r => r.Status == RetakeRequestStatus.Approved && r.WindowEndsAt <= Now)).ToList())
         {
@@ -78,7 +76,7 @@ public class RetakeService(AppDbContext db, AssignmentService assignments, Attem
         if (!CanRequest(p)) throw new BusinessException(RequestError(p));
         var r = new RetakeRequest { Participant = p, Reason = reason.Trim(), CreatedAt = Now };
         db.RetakeRequests.Add(r);
-        db.Audit?.Add(AuditAction.RetakeRequested, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.RetakeRequested, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await assignments.NotifyLecturersAsync(assignmentId);
@@ -113,7 +111,7 @@ public class RetakeService(AppDbContext db, AssignmentService assignments, Attem
         if (request.Participant.UserId is { } learner)
             await assignments.Notifications.AddAsync(learner, NotificationType.Retake, new(approve
                 ? "Yêu cầu làm lại của bạn đã được duyệt." : "Yêu cầu làm lại của bạn đã bị từ chối.", $"/Learn/Assignment/{a.Id}", AssignmentId: a.Id));
-        db.Audit?.Add(approve ? AuditAction.RetakeApproved : AuditAction.RetakeRejected, "RetakeRequest", requestId, userId); // (NK3)
+        db.Audit?.Add(approve ? AuditAction.RetakeApproved : AuditAction.RetakeRejected, "RetakeRequest", requestId, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         if (request.Participant.UserId is { } recipient) await assignments.Notifications.PushAsync(recipient);
@@ -168,7 +166,6 @@ public class RetakeService(AppDbContext db, AssignmentService assignments, Attem
             || r.WindowStartsAt > Now || r.WindowEndsAt == null)
             throw new BusinessException("Bạn chưa được duyệt làm lại, hoặc chưa tới thời gian làm lại.");
         if (!HasCapacity(p) || p.Attempts.Any(AttemptRules.IsOpen)) throw new BusinessException("Bạn đã dùng hết lượt làm lại.");
-        // (33A, B3a) khung làm lại độc lập với phiên đã đóng; thời lượng vẫn bị giới hạn bởi cuối khung.
         var attempt = attempts.CreateAttempt(p.Assignment, p, null, consent, signals);
         var deadline = attempt.StartedAt.AddMinutes(p.Assignment.DurationMinutes!.Value);
         attempt.DeadlineAt = deadline < r.WindowEndsAt ? deadline : r.WindowEndsAt;
@@ -193,7 +190,6 @@ public class RetakeService(AppDbContext db, AssignmentService assignments, Attem
         await using var transaction = await db.Database.BeginTransactionAsync();
         var a = await AttemptLock.AssignmentAsync(db, header.AssignmentId);
         await assignments.GetForLecturerAsync(a.Id, userId);
-        // (47) quyết định giữ lượt khách có thể chuyển sang dòng tài khoản; khóa người/lượt theo Id trước.
         var people = await db.Participants.Include(p => p.Guest).Where(p => p.AssignmentId == a.Id).OrderBy(p => p.Id).ToListAsync();
         foreach (var p in people) await AttemptLock.ParticipantAsync(db, p.Id);
         foreach (var at in people.SelectMany(p => p.Attempts).OrderBy(at => at.Id).ToList()) await AttemptLock.LoadAsync(db, at.Id);
@@ -207,14 +203,13 @@ public class RetakeService(AppDbContext db, AssignmentService assignments, Attem
         attempt.CancelReason = reason.Trim();
         attempt.EndedAt ??= Now;
         var remaining = attempt.Participant.Attempts.Where(x => x.Status != AttemptStatus.Cancelled && x.Kind != AttemptKind.SelfReview).ToList();
-        // (B5b) khi hủy phải khôi phục cả nhãn khảo sát của lượt trước từ bản chụp đã lưu.
         foreach (var prior in remaining) await AttemptLock.LoadAsync(db, prior.Id);
         attempt.Participant.CompletionStatus = remaining.Any(AttemptRules.IsOpen) ? CompletionStatus.InProgress
             : remaining.Any() ? (AttemptRules.AwaitsScores(remaining.OrderByDescending(x => x.AttemptNumber).First()) ? CompletionStatus.SubmittedAwaitingScore : CompletionStatus.Completed)
             : CompletionStatus.NotStarted;
         AttemptRules.RefreshCompletionLabels(attempt.Participant);
         if (a.Mode == AssignmentMode.Test) GuestService.ResolveTestChoice(people, Now);
-        db.Audit?.Add(AuditAction.RetakeCancelled, "Attempt", attemptId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.RetakeCancelled, "Attempt", attemptId, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await assignments.NotifyLecturersAsync(a.Id);

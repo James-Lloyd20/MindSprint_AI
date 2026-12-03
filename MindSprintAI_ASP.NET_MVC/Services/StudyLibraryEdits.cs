@@ -49,7 +49,6 @@ public partial class StudyLibraryService
         else
         {
             question = quiz.Questions.SingleOrDefault(q => q.Id == questionId && q.DeletedAt == null) ?? throw new BusinessException("Không tìm thấy câu hỏi.");
-            // (19, C3) đọc lại cả thành phần nếu DbContext từng mở trình soạn trước khi lấy khóa.
             await db.Entry(question).ReloadAsync();
             foreach (var o in question.Options) await db.Entry(o).ReloadAsync();
             if (version == null || question.Version != version) throw new BusinessException(QuestionEditRules.Stale);
@@ -64,11 +63,10 @@ public partial class StudyLibraryService
             db.Entry(question).State = EntityState.Modified;
         }
         var affected = new List<Attempt>();
-        // (19) lấy khóa theo bài → thành viên → người làm → từng lượt, trước khi ghi bản mới.
         foreach (var assignment in assignments)
             affected.AddRange(await QuizChangeLock.AttemptsAsync(db, assignment));
         foreach (var a in affected) AttemptRules.ExpireIfDue(a, a.Participant, EditNow);
-        await SaveWithConcurrencyAsync(); // lấy Id lựa chọn mới và Version đã tăng, vẫn trong cùng giao dịch.
+        await SaveWithConcurrencyAsync();
         if (questionId != null)
         {
             var snap = QuestionSnapshot.From(question);
@@ -91,7 +89,7 @@ public partial class StudyLibraryService
         foreach (var p in affected.Select(a => a.Participant).Distinct()) await CardCompletion.RefreshAsync(db, p, EditNow);
         if (questionId == null)
             await new UserSettingPresetService(db, clock ?? TimeProvider.System).SaveQuestionAsync(question, userId);
-        db.Audit?.Add(questionId == null ? AuditAction.QuestionCreated : AuditAction.QuestionEdited, "Question", question.Id, userId, resolveTarget: () => question.Id.ToString()); // (NK3)
+        db.Audit?.Add(questionId == null ? AuditAction.QuestionCreated : AuditAction.QuestionEdited, "Question", question.Id, userId, resolveTarget: () => question.Id.ToString());
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         if (questionId != null)
@@ -106,7 +104,6 @@ public partial class StudyLibraryService
 
     private void CopyQuestion(Question q, Question candidate)
     {
-        // (27) giữ Id lựa chọn theo vị trí để chữ sửa nhỏ không làm mất câu trả lời cũ.
         var existing = q.Options.OrderBy(o => o.OrderIndex).ToList();
         foreach (var o in existing.Skip(candidate.Options.Count)) { db.QuestionOptions.Remove(o); q.Options.Remove(o); }
         for (var i = 0; i < candidate.Options.Count; i++)

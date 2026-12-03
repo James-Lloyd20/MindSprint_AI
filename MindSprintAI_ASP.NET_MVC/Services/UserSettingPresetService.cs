@@ -6,7 +6,6 @@ using MindSprintAI_ASP.NET_MVC.Models;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Chỉ các option này được lưu; tuyệt đối không serialize nguyên form/bài giao/câu hỏi.
 public record AssignmentPreset
 {
     public bool DeviceLock { get; init; }
@@ -128,7 +127,6 @@ public static class SettingPresetRules
             MaxLength = defaults.MaxLength };
     }
 
-    // Đọc từng trường để một giá trị cũ sai kiểu không làm mất các option còn hợp lệ.
     private static T Read<T>(string? json, T defaults) where T : class
     {
         T result = JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(defaults))!;
@@ -147,10 +145,10 @@ public static class SettingPresetRules
                     if (value != null && type.IsEnum && !Enum.IsDefined(type, value)) continue;
                     if (Valid(property.Name, value)) property.SetValue(result, value);
                 }
-                catch (JsonException) { /* Giá trị cũ sai kiểu: giữ mặc định riêng trường đó. */ }
+                catch (JsonException) { }
             }
         }
-        catch (JsonException) { /* JSON cũ không đọc được: dùng mặc định hệ thống. */ }
+        catch (JsonException) { }
         return result;
     }
 
@@ -182,7 +180,7 @@ public class UserSettingPresetService(AppDbContext db, TimeProvider clock)
                 var size = JsonSerializer.Deserialize<int>(json);
                 if (MemberPageSizes.Contains(size)) return size;
             }
-            catch (JsonException) { /* Giá trị cũ không hợp lệ: dùng 20 học viên mỗi trang. */ }
+            catch (JsonException) { }
         }
         return 20;
     }
@@ -195,7 +193,6 @@ public class UserSettingPresetService(AppDbContext db, TimeProvider clock)
         await db.SaveChangesAsync();
     }
 
-    // Không nhận ownerId từ form; caller chỉ truyền UserId của phiên đăng nhập.
     private async Task EnsureUserAsync(string userId)
     {
         if (!await db.Users.AnyAsync(u => u.Id == userId && !u.IsGuest)) throw new ForbiddenException();
@@ -225,7 +222,6 @@ public class UserSettingPresetService(AppDbContext db, TimeProvider clock)
     private async Task SaveAsync<T>(string scope, T value, string userId)
     {
         await EnsureUserAsync(userId);
-        // Khóa cả khoảng khóa ghép khi dòng chưa có, tránh hai tab cùng INSERT preset.
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [UserId] FROM [UserSettingPresets] WITH (UPDLOCK, HOLDLOCK) WHERE [UserId] = {userId} AND [Scope] = {scope}");
         var row = await db.UserSettingPresets.FindAsync(userId, scope);
         if (row == null) { row = new() { UserId = userId, Scope = scope }; db.UserSettingPresets.Add(row); }

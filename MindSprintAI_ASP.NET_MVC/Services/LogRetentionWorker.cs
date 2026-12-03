@@ -5,7 +5,6 @@ using MindSprintAI_ASP.NET_MVC.Data;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// (NK4) Xóa theo lô; không tải bảng nhật ký vào bộ nhớ.
 public sealed class LogRetentionWorker(IServiceScopeFactory scopes, TimeProvider clock,
     IConfiguration config, IWebHostEnvironment env, ILogger<LogRetentionWorker> logger) : BackgroundService
 {
@@ -27,7 +26,6 @@ public sealed class LogRetentionWorker(IServiceScopeFactory scopes, TimeProvider
         foreach (var file in Directory.EnumerateFiles(directory, "mindsprint-*.log"))
         {
             var match = Regex.Match(Path.GetFileName(file), @"^mindsprint-(\d{8})(?:_\d+)?\.log$");
-            // (NK4) Dùng ngày ghi trên tên file: không xóa nhầm file mới vừa chép sang máy.
             if (!match.Success || !DateTime.TryParseExact(match.Groups[1].Value, "yyyyMMdd", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var date) || date.Date >= now.Date.AddDays(-30)) continue;
             File.Delete(file); count++;
@@ -39,7 +37,7 @@ public sealed class LogRetentionWorker(IServiceScopeFactory scopes, TimeProvider
         using var timer = new PeriodicTimer(TimeSpan.FromDays(1), clock);
         while (!stoppingToken.IsCancellationRequested)
         {
-            using var run = new WorkerRun(logger, nameof(LogRetentionWorker)); // (NK1, NK4)
+            using var run = new WorkerRun(logger, nameof(LogRetentionWorker));
             try
             {
                 using var scope = scopes.CreateScope();

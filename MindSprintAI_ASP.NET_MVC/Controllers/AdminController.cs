@@ -11,7 +11,6 @@ namespace MindSprintAI_ASP.NET_MVC.Controllers;
 public class AdminController(AdminService admin, AccountLockService locks, ContentReportService reports, ClassTransferService transfers,
     UnhideRequestService unhide) : AppController
 {
-    // (NK5) Cùng guard SystemAdmin và AdminTwoFactorMiddleware với toàn khu Admin.
     [HttpGet]
     public async Task<IActionResult> Audit([FromQuery] AuditFilter filter, [FromServices] AuditQueryService logs) =>
         View(await logs.QueryAsync(UserId, filter));
@@ -32,11 +31,9 @@ public class AdminController(AdminService admin, AccountLockService locks, Conte
         return View(await admin.UsersAsync(UserId, search, page, size));
     }
 
-    // Dữ liệu mẫu lớp học (17/11): lớp mẫu thuộc chính quản trị viên đang bấm. Chạy nền vì lâu hơn giới hạn chờ của nginx.
     [HttpPost]
     public IActionResult SeedClassDemo([FromServices] DemoJobRunner jobs)
     {
-        // Việc chạy nền sau khi yêu cầu này đã xong: chỉ dùng userId được truyền vào, không đọc lại User/HttpContext (lỗi trên server 17/11).
         var started = jobs.TryStart("Tạo dữ liệu mẫu", UserId, async (sp, userId) =>
         {
             var r = await sp.GetRequiredService<ClassDemoSeedService>().SeedAsync(userId);
@@ -61,7 +58,6 @@ public class AdminController(AdminService admin, AccountLockService locks, Conte
 
     public async Task<IActionResult> UnhideRequests() => View(await unhide.PendingAsync(UserId));
 
-    // Ghi rõ tên view: DecideUnhide gọi lại hàm này để hiện lại form khi bị từ chối.
     public async Task<IActionResult> UnhideRequest(int id) => View(nameof(UnhideRequest), await unhide.GetAsync(id, UserId));
 
     [HttpPost]
@@ -95,7 +91,6 @@ public class AdminController(AdminService admin, AccountLockService locks, Conte
         return RedirectToAction(nameof(Index));
     }
 
-    // Pháp lý C9: xóa thay khi người dùng gửi yêu cầu qua email; cùng điều kiện chặn như tự xóa.
     public async Task<IActionResult> DeleteUser(string id, [FromServices] AccountDeletionService deletion, string? reason = null)
     {
         var target = await admin.UserAsync(id, UserId);
@@ -109,7 +104,7 @@ public class AdminController(AdminService admin, AccountLockService locks, Conte
         await deletion.DeleteByAdminAsync(model.UserId, model.Reason, UserId);
         Success("Đã xóa tài khoản.");
         return RedirectToAction(nameof(Index));
-    }, () => DeleteUser(model.UserId, deletion, model.Reason)); // giữ lý do vừa nhập khi bị chặn
+    }, () => DeleteUser(model.UserId, deletion, model.Reason));
 
     [HttpPost]
     public async Task<IActionResult> Unlock(string id)

@@ -1,4 +1,3 @@
-// (E1) chỉ hỗ trợ nhập; máy chủ kiểm thang điểm và câu thuộc quiz.
 (() => {
     const form = document.getElementById('assignment-form');
     if (!form) return;

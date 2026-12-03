@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Kanban chuyển từ MindSprint-AI-D-n (TasksController): giữ đúng quy tắc của nhóm.
 [Collection("db")]
 public class KanbanTests
 {
@@ -27,7 +26,7 @@ public class KanbanTests
     {
         using var h = new Harness();
         var u = await h.UserAsync("Lan");
-        await Kanban(h).CreateAsync(u, new(new string('a', 200), new string('b', 5000), null)); // đúng mức tối đa vẫn nhận
+        await Kanban(h).CreateAsync(u, new(new string('a', 200), new string('b', 5000), null));
         await Assert.ThrowsAsync<BusinessException>(() => Kanban(h).CreateAsync(u, new(new string('a', 201), null, null)));
         await Assert.ThrowsAsync<BusinessException>(() => Kanban(h).CreateAsync(u, new("Việc", new string('b', 5001), null)));
         await Assert.ThrowsAsync<BusinessException>(() => Kanban(h).CreateAsync(u, new("Việc", null, null, (KanbanPriority)9)));
@@ -42,7 +41,7 @@ public class KanbanTests
         var lan = await h.UserAsync("Lan"); var minh = await h.UserAsync("Minh");
         var first = await Kanban(h).CreateAsync(lan, new("  Ôn chương 3  ", "   ", new DateTime(2026, 11, 20, 15, 30, 0)));
         Assert.Equal(("Ôn chương 3", (string?)null, KanbanPriority.Medium, KanbanStatus.Todo, 0), (first.Title, first.Description, first.Priority, first.Status, first.Position));
-        Assert.Equal(new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc), first.DueDate); // hạn là một ngày
+        Assert.Equal(new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc), first.DueDate);
         await Kanban(h).CreateAsync(lan, new("B", null, null));
         await Kanban(h).CreateAsync(lan, new("C", null, null, KanbanPriority.High, KanbanStatus.Done));
         await Kanban(h).CreateAsync(minh, new("Của Minh", null, null));
@@ -61,7 +60,6 @@ public class KanbanTests
         await Kanban(h).CreateAsync(u, new("X", null, null, null, KanbanStatus.Doing));
         await Kanban(h).MoveAsync(u, a.Id, KanbanStatus.Doing, 0);
         Assert.Equal([("B", KanbanStatus.Todo, 0), ("C", KanbanStatus.Todo, 1), ("A", KanbanStatus.Doing, 0), ("X", KanbanStatus.Doing, 1)], await Board(h, u));
-        // Vị trí vượt quá cuối cột thì về cuối; đổi thứ tự trong cùng cột.
         await Kanban(h).MoveAsync(u, a.Id, KanbanStatus.Doing, 99);
         Assert.Equal([("B", KanbanStatus.Todo, 0), ("C", KanbanStatus.Todo, 1), ("X", KanbanStatus.Doing, 0), ("A", KanbanStatus.Doing, 1)], await Board(h, u));
         await Assert.ThrowsAsync<BusinessException>(() => Kanban(h).MoveAsync(u, a.Id, KanbanStatus.Done, -1));
@@ -77,7 +75,6 @@ public class KanbanTests
         await Kanban(h).CreateAsync(u, new("D", null, null, null, KanbanStatus.Done));
         var edited = await Kanban(h).UpdateAsync(u, a.Id, new("A mới", "Mô tả", null, KanbanPriority.Low, KanbanStatus.Done));
         Assert.Equal(("A mới", "Mô tả", KanbanPriority.Low, KanbanStatus.Done, 1), (edited.Title, edited.Description, edited.Priority, edited.Status, edited.Position));
-        // Không gửi mức ưu tiên thì giữ mức cũ.
         Assert.Equal(KanbanPriority.Low, (await Kanban(h).UpdateAsync(u, a.Id, new("A mới", null, null))).Priority);
     }
 
@@ -113,7 +110,6 @@ public class KanbanTests
     {
         using var h = new Harness();
         var u = await h.UserAsync("Lan");
-        // Mỗi "tab" một DbContext riêng như hai yêu cầu web song song; khóa theo người xếp hàng nên vị trí không trùng.
         await Task.WhenAll(Enumerable.Range(0, 8).Select(async i =>
         {
             await using var db = DatabaseFixture.NewContext();
@@ -126,7 +122,6 @@ public class KanbanTests
     [Fact]
     public async Task XoaTaiKhoanXoaLuonViecKanban()
     {
-        // AccountDeletionService.cs: dòng KanbanTasks.ExecuteDeleteAsync nằm cùng nhóm dữ liệu cá nhân bị xóa.
         var source = File.ReadAllText(Path.Combine(Tang8PureTests.Root, "Services/AccountDeletionService.cs"));
         Assert.Contains("db.KanbanTasks.Where(x => x.UserId == userId).ExecuteDeleteAsync()", source);
         using var h = new Harness();

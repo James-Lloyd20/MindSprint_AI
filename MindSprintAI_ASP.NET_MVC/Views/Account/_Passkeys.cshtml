@@ -46,7 +46,6 @@
     }
     @if (Model.Items.Count >= MindSprintAI_ASP.NET_MVC.Services.PasskeyService.Maximum)
     {
-        @* Đủ 10 thì ẩn ô thêm (server vẫn chặn); tránh bắt người dùng bấm rồi mới biết. *@
         <p class="small mb-0" role="status">Đã đủ 10 passkey. Xóa bớt một passkey nếu muốn thêm thiết bị mới.</p>
     }
     else

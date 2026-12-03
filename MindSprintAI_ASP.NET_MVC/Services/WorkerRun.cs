@@ -1,6 +1,5 @@
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// (NK1) Không kèm bản ghi đang xử lý: các worker có thể giữ địa chỉ email/bí mật trong bộ nhớ.
 public sealed class WorkerRun : IDisposable
 {
     private readonly ILogger logger;

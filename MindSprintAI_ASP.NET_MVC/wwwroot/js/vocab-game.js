@@ -1,5 +1,3 @@
-// Game ghép thẻ — luật của nhóm (script.js startGame/handleGameCardClick/endGame): tối thiểu 3 từ, tối đa 6 cặp ngẫu nhiên,
-// chọn một ô mỗi cột; đúng thì khóa cặp, sai thì báo rồi bỏ chọn; đồng hồ 0,1 giây; kỷ lục theo chủ đề lưu ở trình duyệt này.
 (() => {
     const board = document.getElementById('game');
     const data = document.getElementById('game-cards');
@@ -34,7 +32,6 @@
 
     const pick = el => {
         if (el.classList.contains('is-matched') || selected.length >= 2) return;
-        // Mỗi lượt một ô bên trái + một ô bên phải; bấm lại ô cùng cột thì đổi lựa chọn.
         const same = selected.find(s => s.dataset.side === el.dataset.side);
         if (same) { same.classList.remove('is-selected'); selected = selected.filter(s => s !== same); if (same === el) return; }
         el.classList.add('is-selected');

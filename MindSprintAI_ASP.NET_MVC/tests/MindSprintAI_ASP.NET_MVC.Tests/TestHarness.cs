@@ -16,21 +16,18 @@ public sealed class TestDevice : ILearnDevice
     public string Id { get; set; } = "test-browser";
 }
 
-// Database riêng cho test trên SQL Server máy (không đụng database MindSprintAI); tạo lại một lần mỗi lần chạy.
 public sealed class DatabaseFixture
 {
-    // MINDSPRINT_TEST_DB: chạy test trên Linux/Docker (không có đăng nhập Windows), xem tools/debian/run-tests-docker.sh.
     public static readonly string ConnectionString = Environment.GetEnvironmentVariable("MINDSPRINT_TEST_DB") is { Length: > 0 } env ? env
         : "Server=localhost;Database=MindSprintAI_Tests;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True";
 
     public DatabaseFixture()
     {
-        // Fixture xóa sạch database: chỉ cho phép database test, lỡ trỏ nhầm DB thật thì dừng ngay.
         var name = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(ConnectionString).InitialCatalog;
         if (name != "MindSprintAI_Tests") throw new InvalidOperationException($"Database test phải là MindSprintAI_Tests, không phải '{name}'.");
         using var db = NewContext();
         db.Database.EnsureDeleted();
-        db.Database.Migrate(); // chạy đúng migration thật để kiểm luôn migration
+        db.Database.Migrate();
     }
 
     public static AppDbContext NewContext() =>
@@ -40,7 +37,6 @@ public sealed class DatabaseFixture
 [CollectionDefinition("db")]
 public class DbCollection : ICollectionFixture<DatabaseFixture>;
 
-// Mỗi test tự tạo người dùng/dữ liệu mới nên các test không giẫm lên nhau.
 public sealed class Harness : IDisposable
 {
     public AppDbContext Db { get; } = DatabaseFixture.NewContext();
@@ -55,7 +51,6 @@ public sealed class Harness : IDisposable
     public InvitationService Invitations => new(Db, Clock, new(Db, Clock, Notifier), InvitationEmail,
         new(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), new Microsoft.AspNetCore.Http.HttpContextAccessor()));
     public ClassroomService Classrooms => new(Db, Codes, Clock, Notifier, Invitations);
-    // (7c/L1) các ca 5c/5e thử quyền GV phụ phải chấp nhận lời mời trước.
     public async Task InviteAndAcceptAssistantAsync(int id, string email, string inviter)
     {
         await Classrooms.AddAssistantAsync(id, email, inviter);
@@ -80,7 +75,6 @@ public sealed class Harness : IDisposable
         QuestionType.SingleChoice, prompt, null, points, false,
         [new("3", false), new("4", true), new("5", false), new("6", false)]);
 
-    // Lớp + quiz sẵn sàng giao n câu chọn một + bài giao Ôn tập + một học viên đã vào lớp.
     public async Task<Scenario> ScenarioAsync(int questions = 3, PracticeSettings? settings = null, ClassJoinPolicy policy = ClassJoinPolicy.Immediate)
     {
         var lecturer = await UserAsync("Lan");

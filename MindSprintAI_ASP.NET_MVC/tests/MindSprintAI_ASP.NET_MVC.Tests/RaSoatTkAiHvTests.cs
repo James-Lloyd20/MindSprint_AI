@@ -192,7 +192,6 @@ public class RaSoatTkAiHvTests
         return File.ReadAllText(Path.Combine(root!.FullName, path));
     }
 
-    // Cùng cách dựng Razor với Tang4ViewTests; đặt người dùng vào HttpContext để bắt lỗi nhánh IsGuest.
     private static async Task<string> Render(string folder, string name, object model, bool signedIn,
         Dictionary<string, object?>? values = null, string? error = null)
     {
@@ -293,7 +292,6 @@ public class RaSoatTkAiHvTests
         Assert.DoesNotContain("Ô ${", Source("wwwroot/js/play.js"));
         Assert.Contains("Chỗ trống ${empty + 1} chưa điền.", Source("wwwroot/js/play.js"));
         Assert.Contains("Điền vào từng chỗ trống bên dưới.", Source("Views/Learn/_PlayQuestionBody.cshtml"));
-        // MindSprint: thanh tab điện thoại cũng có link Lớp; kiểm dòng menu thanh bên (nav-link).
         var menu = Source("Views/Shared/_Layout.cshtml").Split('\n').Single(l => l.Contains("nav-link") && l.Contains("asp-controller=\"Classrooms\"") && l.Contains("asp-action=\"Index\""));
         Assert.Contains("lecturer ? \"Lớp tôi dạy\" : \"Lớp của tôi\"", menu);
     }
@@ -327,7 +325,6 @@ public class RaSoatTkAiHvTests
         Assert.Contains("Bấm Gửi mã qua email trước, rồi nhập mã trong email.", source);
         var html = await Render("Account", "CheckEmail", "Đã gửi email.", true);
         Assert.Contains("Về Tài khoản của tôi", html); Assert.DoesNotContain("Về trang đăng nhập", html);
-        // Thư Gmail hay vào Spam (13/11/2026): trang nhắc xem Thư rác và bấm "Không phải thư rác".
         Assert.Contains("Thư rác (Spam)", html); Assert.Contains("Không phải thư rác", html);
     }
 }

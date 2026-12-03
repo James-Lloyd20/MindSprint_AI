@@ -15,7 +15,6 @@ public class Tang7e2PureTests
     [Fact]
     public async Task F11_MacDinhTatMigrationChiThemVaFormMatches()
     {
-        // (F11) cả tài khoản mới lẫn dòng cũ đều mặc định tắt.
         Assert.False(new ApplicationUser().DeviceChangeBellEnabled);
         Assert.False(new ApplicationUser().ScreenLeaveBellEnabled);
         foreach (var enabled in new[] { false, true })
@@ -40,7 +39,6 @@ public class Tang7e2PureTests
         var guest = await Tang4ViewTests.Render("Account", "Index", new ApplicationUser { IsGuest = true });
         Assert.DoesNotContain("data-action=\"DeviceChangeBell\"", guest);
         Assert.DoesNotContain("data-action=\"ScreenLeaveBell\"", guest);
-        // Chế độ Học viên: hai chuông này chỉ dành cho việc của GV nên ẩn (chốt 12/11).
         var learner = await Tang4ViewTests.Render("Account", "Index", new ApplicationUser { CurrentMode = UserMode.Learner });
         Assert.DoesNotContain("sec-teaching-bell", learner);
         var attempt = Tang4RuleTests.Build(1); attempt.Participant.Assignment.DeviceLock = true;

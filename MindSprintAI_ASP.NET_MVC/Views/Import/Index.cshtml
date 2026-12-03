@@ -17,7 +17,6 @@
     <button class="btn btn-primary">Xem trước</button>
 </form>
 
-@* Tạo bằng AI (chuyển từ nhóm): AI soạn nháp từ tài liệu → cùng trang xem trước như nhập Excel, bạn sửa/bỏ dòng rồi mới lưu. *@
 <section class="ai-generate" aria-labelledby="ai-generate-title">
     <h2 class="h5" id="ai-generate-title"><icon name="sparkles" />Tạo bằng AI từ tài liệu</h2>
     <p class="small text-muted">Dán đoạn văn hoặc tải tệp PDF hay tệp chữ TXT, MD, CSV (tối đa 10 MB, đọc tối đa @AiGenerateService.MaxChars.ToString("N0") ký tự). AI dùng <b>API key Gemini của bạn</b> (trang Tài khoản) và chỉ tạo bản nháp: bạn xem lại, sửa hoặc bỏ từng dòng trước khi lưu.</p>
@@ -35,7 +34,6 @@
         <button class="btn btn-primary mt-3"><icon name="sparkles" />Tạo bản nháp bằng AI</button>
     </form>
 </section>
-@* Dán nhiều thẻ một lúc ("Nhập hàng loạt flashcards" của nhóm) → cùng trang xem trước, sửa/bỏ dòng rồi mới lưu. *@
 <section class="ai-generate" id="dan-nhieu-the" aria-labelledby="paste-title">
     <h2 class="h5" id="paste-title"><icon name="layers" />Dán nhiều thẻ ghi nhớ</h2>
     <p class="small text-muted">Mỗi dòng một thẻ: <b>Câu hỏi : Câu trả lời</b> (tách ở dấu hai chấm đầu tiên) hoặc <b>mặt trước | mặt sau</b>. Tối đa @ExcelTemplate.MaxRows thẻ mỗi lần.</p>

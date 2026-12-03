@@ -2,7 +2,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record LearnConnection(long AttemptId, string DeviceId);
 
-// shortcut: in-memory, one server only; move to a backplane/DB if scaling out.
 public sealed class LearnConnectionTracker
 {
     private readonly object gate = new();

@@ -1,4 +1,3 @@
-/* Các trang công việc: dùng token MindSprint AI, không chuyển động trang trí. */
 [hidden] { display: none !important; }
 .c-library .set-grid { display:flex; flex-direction:column; align-items:stretch; gap:16px; }
 .c-library .set-card { padding:16px; gap:12px; }
@@ -141,8 +140,6 @@ main .c-section-nav a.btn { display:flex; justify-content:flex-start; text-align
   .c-study-details .c-quiz-section > .c-detail-toolbar > h2 { flex-basis:100%; }
 }
 
-/* Rà soát 10/11: Báo cáo ở màn rộng dùng hết bề ngang cho bảng. Cột lọc trạng thái bên trái chiếm 220px khiến
-   cột Lớp xuống 4 dòng và 2 nút hành động xếp chồng; nay lọc trạng thái là hàng nút ngang trên bảng. */
 @media (min-width:992px) {
   .c-report-shell { display:block; }
   .c-report-shell > .c-report-status { flex-direction:row; flex-wrap:wrap; border-right:0; padding-right:0; margin:0 0 20px; }
@@ -151,7 +148,6 @@ main .c-section-nav a.btn { display:flex; justify-content:flex-start; text-align
   .c-report-table td:nth-child(5) { min-width:150px; }
 }
 
-/* Soạn quiz (11/11): nút sửa/di chuyển/xóa nằm cùng hàng với "01 · Chọn một", bỏ khoảng trống 56px phía trên câu hỏi. */
 .c-editor-list .c-question-card { position:relative; }
 .c-editor-list .c-question-card > .d-flex { position:static; padding-top:0; }
 .c-editor-list .c-question-meta { display:flex; align-items:center; min-height:44px; padding-right:220px; }

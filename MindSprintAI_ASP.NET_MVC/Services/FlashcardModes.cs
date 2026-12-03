@@ -10,7 +10,7 @@ public partial class FlashcardService
 {
     public async Task<int> PersonalDueCountAsync(int studySetId, string userId)
     {
-        var set = await library.GetOwnedStudySetAsync(studySetId, userId); // (D5b) trước khi trả bộ đếm cá nhân.
+        var set = await library.GetOwnedStudySetAsync(studySetId, userId);
         return set.FlashcardMode == FlashcardMode.SpacedRepetition
             ? await new SrsDueService(db, clock).CountAsync(studySetId, userId) : 0;
     }
@@ -45,7 +45,7 @@ public partial class FlashcardService
             await db.Entry(set).ReloadAsync();
             set.FlashcardMode = mode;
         }
-        db.Audit?.Add(AuditAction.StudySetEdited, "StudySet", studySetId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.StudySetEdited, "StudySet", studySetId, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync();
     }
 
@@ -57,7 +57,6 @@ public partial class FlashcardService
         string title;
         if (participantId != null)
         {
-            // (D3b) cùng quyền GV đang hoạt động trong lớp với các trang bảng điểm.
             var p = await db.Participants.Include(p => p.Assignment).Include(p => p.User).SingleOrDefaultAsync(p => p.Id == participantId && p.AssignmentId == assignmentId);
             if (p == null || p.Assignment.StudySetId != studySetId || p.Assignment.ClassroomId == null || !await db.ClassMembers.AnyAsync(m =>
                 m.ClassroomId == p.Assignment.ClassroomId && m.UserId == userId && m.Status == ClassMemberStatus.Active
@@ -68,7 +67,6 @@ public partial class FlashcardService
         }
         else if (assignmentId != null)
         {
-            // Xem lịch sử đã học sau hạn vẫn được; không tạo Participant cho người chưa từng tham gia.
             var p = await db.Participants.Include(p => p.Assignment).SingleOrDefaultAsync(p => p.AssignmentId == assignmentId && p.UserId == userId)
                 ?? throw new ForbiddenException();
             if (p.Assignment.StudySetId != studySetId) throw new ForbiddenException();

@@ -1,4 +1,3 @@
-// DOM giả lập: chạy mã thật, không thay thế thử trình duyệt.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../wwwroot/js/avatar.js'), 'utf8');

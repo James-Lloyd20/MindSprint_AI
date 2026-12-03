@@ -5,7 +5,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 public record QuestionClock(int? SecondsLeft, bool Locked, bool Expired);
 public record QuestionClockState(long Id, int? SecondsLeft, bool Locked, bool Expired, bool Running);
 
-// (58B, 59) chỉ gọi khi đã khóa và đọc lại lượt; không dùng giờ từ trình duyệt.
 public static class QuestionTimerRules
 {
     public const int GraceSeconds = 2;
@@ -28,11 +27,10 @@ public static class QuestionTimerRules
         var practice = a.Participant.Assignment.Mode == AssignmentMode.Practice;
         if (practice) Pause(a, now, q);
         var limit = QuestionSnapshot.FromJson(q.SnapshotJson).TimeLimitSeconds;
-        if (limit == null) return; // Bản chụp trước 4c không tự nhận giờ từ câu gốc.
+        if (limit == null) return;
         if (practice && retry)
         {
             if (!MasteryRules.CanRetry(a, q)) throw new BusinessException("Câu này không được trả lời lại hoặc đã hết số lần trả lời.");
-            // (59) yêu cầu mở lại lặp trong cùng lần luyện không cấp thêm giờ.
             if (q.TimerStartedAt == null && q.State is AttemptQuestionState.Answered or AttemptQuestionState.LockedTimeout)
             {
                 q.TimeLeftSeconds = limit;
@@ -47,7 +45,6 @@ public static class QuestionTimerRules
     public static bool RejectAnswer(Attempt a, AttemptQuestion q, DateTime now)
     {
         if (QuestionSnapshot.FromJson(q.SnapshotJson).TimeLimitSeconds == null) return false;
-        // (17B) giữ mốc chạy của Kiểm tra sau khóa để nhận trễ mạng tối đa 2 giây.
         if (a.Participant.Assignment.Mode == AssignmentMode.Test)
             return Remaining(q, now) is { } left && left < -GraceSeconds;
         return q.State == AttemptQuestionState.LockedTimeout;
@@ -70,7 +67,6 @@ public static class QuestionTimerRules
     {
         if (!AttemptRules.IsOpen(a)) return;
         var practice = a.Participant.Assignment.Mode == AssignmentMode.Practice;
-        // Hạn cả lượt luôn thắng; không biến câu còn giờ thành một lần trả lời.
         var at = a.DeadlineAt is { } deadline && deadline < now ? deadline : now;
         foreach (var q in a.Questions.Where(q => q.TimerStartedAt != null && q.State != AttemptQuestionState.LockedTimeout))
         {
@@ -80,7 +76,6 @@ public static class QuestionTimerRules
             if (!practice) continue;
             Stop(q, at);
             if (SurveyRules.IsSurvey(QuestionSnapshot.FromJson(q.SnapshotJson).Type)) continue;
-            // (59, giả định 4c) timeout là một lần trả lời sai, gồm cả lần luyện lại.
             AttemptRules.RecordAnswer(a, q, new AnswerSubmission
             {
                 ClientRequestId = Guid.NewGuid(), PayloadJson = "{}", IsCorrect = false, Score = 0,

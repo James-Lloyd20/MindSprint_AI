@@ -11,12 +11,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record ClassDemoResult(int Students, int Classes, int Assignments, int Attempts, string Password);
 
-// Dữ liệu mẫu lớp học (người dùng yêu cầu 17/11/2026, chỉ quản trị viên bấm ở trang Quản trị): 36 học viên mẫu đăng nhập được
-// bằng một mật khẩu chung, 3 lớp do chính người bấm làm giảng viên chính, 3 bộ học, ~13 bài (ôn tập, kiểm tra, thẻ ghi nhớ,
-// bài theo đề) diễn ra trong 20 ngày trước. Mọi thứ đi qua đúng các service thật với một đồng hồ giả chạy dần tới hiện tại,
-// nên điểm, xếp hạng, bảng điểm, cảnh báo rời màn hình, làm lại… đều do chính hệ thống tính.
-// Nhận biết dữ liệu mẫu: email @mindsprint-demo.invalid (tên miền không bao giờ có thật, bộ gửi email bỏ qua),
-// lớp có đuôi "(mẫu)", bộ học bắt đầu "Mẫu — ".
 public sealed class ClassDemoSeedService(AppDbContext db, UserManager<ApplicationUser> users, IEnumerable<IQuestionGrader> graders,
     PaperFileStore files, IEmailSender email, EmailLinks links, IWebHostEnvironment env, TimeProvider realClock, DemoSeedService? personal = null)
 {
@@ -39,7 +33,7 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
 
     private SeedClock clock = null!;
     private readonly SeedDevice device = new();
-    private readonly Random rng = new(20261117);   // cố định: tạo lại ra cùng một bộ dữ liệu
+    private readonly Random rng = new(20261117);
     private DateTime day0;
     private int attemptCount;
 
@@ -57,8 +51,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         db.ClassMembers.AnyAsync(m => m.UserId == lecturerId && m.Role == ClassRole.MainLecturer
             && m.Classroom.DeletedAt == null && m.Classroom.Name.EndsWith(ClassSuffix));
 
-    // Mọi việc của cả 3 lớp xếp vào một hàng đợi theo thời gian rồi chạy đúng thứ tự (đồng hồ giả chỉ chạy tới), để học viên
-    // làm bài ôn tập, ôn thẻ, kiểm tra xen kẽ nhau như thật. Việc có hẹn giờ sau "bây giờ" thật thì bỏ (không tạo dữ liệu tương lai).
     private readonly List<(DateTime At, int Seq, Func<Task> Run)> queue = [];
     private int seq;
     private DateTime realNow;
@@ -83,15 +75,12 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
     {
         if (await ExistsAsync(lecturerId)) throw new BusinessException("Đã có dữ liệu mẫu lớp học. Hãy xóa dữ liệu mẫu cũ trước khi tạo lại.");
         realNow = realClock.GetUtcNow().UtcDateTime;
-        // Ngày 0..20 theo giờ Việt Nam (UTC+7), ngày 20 là hôm nay: việc hôm nay chỉ tạo tới đúng lúc bấm (RunQueueAsync bỏ việc tương lai).
         day0 = realNow.AddHours(7).Date.AddDays(-20).AddHours(-7);
         clock = new SeedClock(day0);
-        db.Audit = null;   // không ghi nhật ký kiểm toán cho từng thao tác giả lập
+        db.Audit = null;
 
         var password = "Mau-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(5)) + "a!9";
         var learners = await CreateLearnersAsync(password);
-        // Giảng viên mẫu (người dùng đồng ý 17/11): gv01 làm giảng viên phụ lớp Lập trình Web; gv02 có lớp riêng và đang đề nghị
-        // chuyển lớp cho người bấm. Đăng nhập bằng cùng mật khẩu chung.
         var assistant = await CreateUserAsync("gv01", "Trần Minh Khoa", UserMode.Lecturer, password);
         var colleague = await CreateUserAsync("gv02", "Nguyễn Thị Hồng", UserMode.Lecturer, password);
         clock.UtcNow = T(0, 7);
@@ -100,13 +89,12 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         var eng = await ImportAsync(SetPrefix + "Từ vựng tiếng Anh chuyên ngành CNTT", EngCards, EngQuestions, lecturerId);
         await SourceAsync(web, WebSource); await SourceAsync(sql, SqlSource); await SourceAsync(eng, EngSource);
 
-        // Người trong từng lớp. Lớp 1: 29 người từ đầu, 1 người vào muộn (ngày 12), 1 người rời lớp (ngày 15).
         var c1Base = learners.Take(29).ToList();
         var late = learners[29];
         var leaver = c1Base[28];
-        var c1Mid = c1Base.Append(late).ToList();                       // ngày 12–15
-        var c1End = c1Mid.Where(l => l != leaver).ToList();             // từ ngày 15
-        var c2All = learners.Skip(18).Take(18).ToList();                 // lớp duyệt: 2 người cuối còn chờ duyệt
+        var c1Mid = c1Base.Append(late).ToList();
+        var c1End = c1Mid.Where(l => l != leaver).ToList();
+        var c2All = learners.Skip(18).Take(18).ToList();
         var c2Active = c2All.SkipLast(2).ToList();
         var c3All = learners.Take(10).Concat(learners.Skip(30).Take(4)).ToList();
         int c1 = 0, c2 = 0, c3 = 0, count = 0;
@@ -114,7 +102,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         Assignment a1 = null!, a2 = null!, a3 = null!, a4 = null!, a5 = null!, b1 = null!, b2 = null!, b3 = null!, e1 = null!, e2 = null!;
         RetakeRequest request = null!;
 
-        // ===== Lớp và thành viên =====
         On(T(0, 8), async () =>
         {
             c1 = (await Classrooms.CreateAsync("Lập trình Web — Nhóm 1" + ClassSuffix, ClassJoinPolicy.Immediate, lecturerId)).Id;
@@ -137,7 +124,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             c3 = (await Classrooms.CreateAsync("Tiếng Anh chuyên ngành CNTT" + ClassSuffix, ClassJoinPolicy.Immediate, lecturerId)).Id;
             var code = (await Codes.GetActiveAsync(JoinCodeTarget.Classroom, c3))!.Code;
             foreach (var l in c3All) On(T(2, 8, rng.Next(0, 300)), () => Classrooms.JoinByCodeAsync(code, l.Id));
-            // Lớp này giảng viên tắt bảng xếp hạng với học viên.
             (await db.Classrooms.SingleAsync(c => c.Id == c3)).LeaderboardEnabled = false;
             await db.SaveChangesAsync();
         });
@@ -149,7 +135,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
                 && i.Status == InvitationStatus.Pending);
             await Invitations.DecideAssistantAsync(invite.Id, true, assistant);
         });
-        // Lớp riêng của gv02: 8 học viên, 1 bài ôn tập từ bộ học của gv02; ngày 18 gv02 đề nghị chuyển lớp cho người bấm (gv02 ở lại làm GV phụ).
         var oopPeople = learners.Skip(20).Take(8).ToList();
         int c4 = 0;
         On(T(0, 13), async () =>
@@ -172,7 +157,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         });
         On(T(15, 21), () => Classrooms.LeaveAsync(c1, leaver.Id, confirmed: true));
 
-        // ===== Lớp 1: Lập trình Web =====
         On(T(1, 15), async () =>
         {
             a1 = await Assignments.CreatePracticeAsync(c1, web.QuizId, new PracticeSettings(null, T(6, 16), 3, ScoreSelection.Highest), lecturerId); count++;
@@ -180,7 +164,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             Practice(() => a1, c1Base, 1, 6, maxAttempts: 3);
             Cards(() => a2, web, c1Base, 1, 8);
         });
-        // Kiểm tra 15 phút có giám sát (rời màn hình 3 lần thì tự nộp), 1 người được cộng 5 phút, 2 người vắng; đã công bố; 1 người làm lại.
         On(T(7, 8), async () => { a3 = await Assignments.CreateTestAsync(c1, web.QuizId, new TestSettings(null, 15, MonitorScreen: true, AutoSubmitLeaves: 3), lecturerId); count++; });
         On(T(7, 9), async () =>
         {
@@ -204,23 +187,20 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             Later(0.5);
             await Attempts.FinishAsync(retake.Id, l.Id); attemptCount++;
         });
-        // Ôn tập kết hợp quiz + thẻ (bắt buộc cả hai).
         On(T(10, 7), async () =>
         {
             a4 = await Assignments.CreatePracticeAsync(c1, web.QuizId, new PracticeSettings(null, T(17, 16), 2,
                 Form: AssignmentForm.Combined, StudySetId: web.SetId, RequiredParts: RequiredParts.Both), lecturerId); count++;
-            var people = c1Base.Where(l => l != leaver).ToList();   // người rời lớp ngày 15 không kịp làm
+            var people = c1Base.Where(l => l != leaver).ToList();
             Practice(() => a4, people, 10, 17, maxAttempts: 2);
             Cards(() => a4, web, people, 10, 17);
         });
-        // Kiểm tra giữa kỳ 20 phút: đã kết thúc, CHƯA công bố điểm.
         On(T(14, 8), async () => { a5 = await Assignments.CreateTestAsync(c1, web.QuizId, new TestSettings(null, 20), lecturerId); count++; });
         On(T(14, 13, 30), async () =>
         {
             await Assignments.StartTestAsync(a5.Id, lecturerId);
             await TestAsync(a5, c1Mid, absent: [c1Mid[3]], leaves: [], extra: null, lecturerId);
         });
-        // Bài làm theo đề (bài tập lớn): GV chấm phần lớn, còn vài bài chưa chấm nên chưa công bố.
         Assignment a6 = null!;
         var submitted = new List<long>();
         On(T(16, 7), async () =>
@@ -230,7 +210,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         });
         On(T(16, 9), async () => { await Assignments.StartTestAsync(a6.Id, lecturerId); await PaperSessionAsync(a6, c1End, submitted); });
         On(T(17, 20), () => GradePapersAsync(submitted, c1End, lecturerId, assistant));
-        // Bài ôn tập đang mở (hạn 3 ngày nữa): một phần đã làm, vài người làm dở; kiểm tra cuối kỳ đã lên lịch, chưa mở.
         On(T(19, 7), async () =>
         {
             var a7 = await Assignments.CreatePracticeAsync(c1, web.QuizId, new PracticeSettings(null, realNow.AddDays(3), 2), lecturerId); count++;
@@ -238,7 +217,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             await Assignments.CreateTestAsync(c1, web.QuizId, new TestSettings(realNow.AddDays(2).AddHours(2), 30, DeviceLock: true, MonitorScreen: true, AutoSubmitLeaves: 5), lecturerId); count++;
         });
 
-        // ===== Lớp 2: Cơ sở dữ liệu =====
         On(T(3, 7), async () =>
         {
             b1 = await Assignments.CreatePracticeAsync(c2, sql.QuizId, new PracticeSettings(null, T(9, 16), 2, ScoreSelection.Latest), lecturerId); count++;
@@ -257,7 +235,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             Cards(() => b3, sql, c2Active, 15, 21, participation: 0.6);
         });
 
-        // ===== Lớp 3: Tiếng Anh (xếp hạng tắt với học viên) =====
         On(T(3, 8), async () =>
         {
             e1 = await Assignments.CreatePracticeAsync(c3, 0, new PracticeSettings(null, realNow.AddDays(7), 1,
@@ -270,7 +247,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             Practice(() => e2, c3All, 11, 18, maxAttempts: 3);
         });
 
-        // Trợ lý AI (ở các bài ôn tập), Sổ tay AI và thông báo.
         AiChats(() => a1, web, WebSource, WebChats, c1Base, 1, 6, 10);
         AiChats(() => a4, web, WebSource, WebChats, c1Base.Where(l => l != leaver).ToList(), 10, 17, 6);
         AiChats(() => b1, sql, SqlSource, SqlChats, c2Active, 3, 9, 5);
@@ -289,13 +265,11 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             await db.SaveChangesAsync();
         });
 
-        // Giảng viên tự ôn bộ thẻ của mình ~10 ngày gần đây (trang chủ có chuỗi học, Tổng quan có số liệu).
         for (var day = 10; day <= 20; day++)
             if (day is not (13 or 16)) On(T(day, 21, rng.Next(0, 40)), () => SelfStudyAsync(lecturerId, web));
 
         await RunQueueAsync();
         await MarkOldNotificationsReadAsync(learners, lecturerId);
-        // Dữ liệu cá nhân của giảng viên (bộ học riêng, sổ tay, công việc, lịch học) nếu chưa có bộ demo đó; học viên mẫu có công việc + giờ học.
         if (personal != null && !await db.StudySets.AnyAsync(s => s.OwnerId == lecturerId && s.Title == DemoSeedService.SetTitle && s.DeletedAt == null))
             await personal.SeedAsync(lecturerId);
         await LearnerPlannerAsync(learners);
@@ -306,10 +280,9 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             $"# Tài khoản học viên mẫu (tạo {VnTime.Format(realNow)}). Mật khẩu chung: {password}\n"
             + $"gv01@{Domain}  Trần Minh Khoa (giảng viên phụ lớp Lập trình Web)\ngv02@{Domain}  Nguyễn Thị Hồng (giảng viên lớp Lập trình hướng đối tượng, đang đề nghị chuyển lớp cho bạn)\n"
             + string.Join("\n", learners.Select((l, i) => $"hv{i + 1:00}@{Domain}  {l.Name}")) + "\n");
-        return new(learners.Count, 4, count, attemptCount, password);   // 3 lớp của người bấm + 1 lớp của giảng viên mẫu gv02
+        return new(learners.Count, 4, count, attemptCount, password);
     }
 
-    // ---------- Người và nội dung ----------
     private static readonly string[] Names =
     [
         "Nguyễn Văn An", "Trần Thị Bích", "Lê Hoàng Cường", "Phạm Thu Dung", "Hoàng Minh Đức", "Vũ Thị Hà", "Đặng Quốc Huy",
@@ -336,7 +309,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         var list = new List<Learner>();
         for (var i = 0; i < Names.Length; i++)
         {
-            // Phân bố như một lớp thật: vài bạn giỏi, đa số khá/trung bình, vài bạn yếu, vài bạn ít làm bài.
             var (skill, diligence) = (i % 12) switch
             {
                 0 or 7 => (0.95, 0.98), 1 or 4 or 9 => (0.82, 0.95), 2 or 5 or 10 => (0.7, 0.9),
@@ -372,8 +344,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         return new(setId, quizId, cardIds);
     }
 
-    // ---------- Học viên làm bài ----------
-    // budget: số phút còn lại của bài kiểm tra, chia đều cho các câu để không hết giờ giữa chừng; null = tự do như bài ôn tập.
     private async Task AnswerAsync(Attempt attempt, Learner l, string userId, double? budgetMinutes = null)
     {
         var count = Math.Max(1, attempt.Questions.Count);
@@ -390,7 +360,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         }
     }
 
-    // Mỗi học viên chăm chỉ ngồi làm vào một buổi tối trong khoảng ngày; bạn yếu hay làm thêm lượt (lượt sau khá hơn).
     private void Practice(Func<Assignment> assignment, List<Learner> people, int fromDay, int toDay, int maxAttempts,
         double unfinished = 0, double participation = 1)
     {
@@ -407,7 +376,7 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
                     var at = await Attempts.StartAsync(a.Id, l.Id);
                     await AnswerAsync(at, l with { Skill = Math.Min(0.97, l.Skill + 0.12 * t) }, l.Id);
                     attemptCount++;
-                    if (t == tries - 1 && leaveOpen) break;   // làm dở, chưa nộp
+                    if (t == tries - 1 && leaveOpen) break;
                     Later(1);
                     await Attempts.FinishAsync(at.Id, l.Id);
                     Later(10 + rng.Next(0, 40));
@@ -421,7 +390,7 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
     {
         foreach (var l in people.Where(l => rng.NextDouble() < l.Diligence * participation))
         {
-            var cards = rng.NextDouble() < 0.25 ? set.CardIds.Take(set.CardIds.Count / 2).ToList() : set.CardIds;   // vài bạn ôn dở nửa bộ
+            var cards = rng.NextDouble() < 0.25 ? set.CardIds.Take(set.CardIds.Count / 2).ToList() : set.CardIds;
             On(T(fromDay + rng.Next(0, Math.Max(1, toDay - fromDay)), 7 + rng.Next(0, 15), rng.Next(0, 60)), async () =>
             {
                 var a = assignment();
@@ -435,7 +404,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         }
     }
 
-    // Một phiên kiểm tra trọn vẹn: mọi người vào trong 3 phút đầu, có người rời màn hình, rồi làm và nộp trong giờ.
     private async Task TestAsync(Assignment a, List<Learner> people, List<Learner> absent, Dictionary<Learner, int> leaves,
         (Learner L, int Minutes, string Reason)? extra, string lecturerId)
     {
@@ -464,16 +432,15 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
                     if (open) await Attempts.ScreenEventAsync(id, l.Id, "end");
                 }
             attemptCount++;
-            // Ngưỡng tự nộp được chốt ở lần đọc kế tiếp (đọc lượt cũng chốt ngưỡng, H8): đọc qua service rồi mới xét.
             if (open && times > 0) { Later(0.1); await Attempts.ScreenEventAsync(id, l.Id, "heartbeat"); }
             var full = await db.Attempts.Include(x => x.Questions).SingleAsync(x => x.Id == id);
-            if (!open || full.Status != AttemptStatus.InProgress) continue;   // đã bị tự nộp vì rời màn hình quá số lần
+            if (!open || full.Status != AttemptStatus.InProgress) continue;
             await AnswerAsync(full, l, l.Id, (start.AddMinutes(duration) - clock.UtcNow).TotalMinutes);
             Later(rng.NextDouble());
             await Attempts.FinishAsync(id, l.Id);
             db.ChangeTracker.Clear();
         }
-        clock.UtcNow = start.AddMinutes(duration + 6);   // cả phiên đã hết giờ (kể cả người được cộng giờ)
+        clock.UtcNow = start.AddMinutes(duration + 6);
     }
 
     private static readonly byte[] ExamPdf = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
@@ -513,7 +480,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         clock.UtcNow = start.AddMinutes(50);
     }
 
-    // Chấm tay khoảng 80% bài, phần còn lại để giảng viên thấy "chưa chấm" (nên chưa công bố được).
     private async Task GradePapersAsync(List<long> submitted, List<Learner> people, string lecturerId, string? grader = null)
     {
         foreach (var id in submitted.Where((_, i) => i % 5 != 4))
@@ -521,13 +487,12 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
             Later(3);
             var learner = await db.Attempts.Where(x => x.Id == id).Select(x => x.Participant.UserId).SingleAsync();
             var skill = people.Single(p => p.Id == learner).Skill;
-            var score = Math.Round((decimal)Math.Clamp(skill * 10 + (rng.NextDouble() - 0.5) * 2, 3, 10) * 4) / 4;   // bước 0,25
+            var score = Math.Round((decimal)Math.Clamp(skill * 10 + (rng.NextDouble() - 0.5) * 2, 3, 10) * 4) / 4;
             await Papers.GradeAsync(id, score, score >= 8 ? "Thiết kế rõ ràng, chuẩn hóa tốt." : score >= 6 ? "Đạt yêu cầu, cần giải thích rõ lý do tách bảng." : "Còn thiếu ERD và phần chuẩn hóa.",
-                grader != null && id % 3 == 0 ? grader : lecturerId);   // giảng viên phụ chấm khoảng 1/3
+                grader != null && id % 3 == 0 ? grader : lecturerId);
         }
     }
 
-    // Công việc (Kanban) và giờ học tự đặt của học viên: phần lớn có, vài bạn để trống như người dùng thật.
     private static readonly (string Title, string? Note, KanbanPriority Priority)[] Tasks =
     [
         ("Ôn bộ thẻ Lập trình Web", "Ôn lại các thẻ hay quên trước bài kiểm tra", KanbanPriority.High),
@@ -563,8 +528,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         }
     }
 
-    // ---------- Trợ lý AI, Sổ tay AI, thông báo (dữ liệu demo, người dùng đồng ý tự viết câu trả lời AI 17/11) ----------
-    // Văn bản nguồn của bộ học: trợ lý AI chỉ trả lời dựa trên văn bản này (bộ học không có thì trợ lý báo "chưa có văn bản nguồn").
     private async Task SourceAsync(SetInfo set, string content)
     {
         db.SourceTexts.Add(new SourceText { StudySetId = set.SetId, Content = content });
@@ -573,8 +536,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
 
     private sealed record Chat(int? Question, (string Q, string A, string Quote)[] Turns);
 
-    // Hội thoại với trợ lý AI như khi học viên bấm "Hỏi trợ lý" trong bài ôn tập: câu trả lời có trích dẫn đúng đoạn văn bản nguồn,
-    // một số hội thoại gắn với một câu trong quiz (GV thấy thống kê "số lượt hỏi theo câu").
     private void AiChats(Func<Assignment> assignment, SetInfo set, string source, Chat[] pool, List<Learner> people, int fromDay, int toDay, int count)
     {
         foreach (var l in people.OrderBy(_ => rng.Next()).Take(count))
@@ -607,8 +568,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         }
     }
 
-    // Sổ tay AI riêng của học viên: tài liệu dán vào + ghi chú (kể cả ghi chú lưu từ câu trả lời của Sổ tay AI).
-    // Phần hỏi–đáp trong sổ tay chỉ lưu ở trình duyệt người dùng nên không tạo sẵn được.
     private void Notebooks(List<Learner> people, int count)
     {
         foreach (var l in people.OrderBy(_ => rng.Next()).Take(count))
@@ -629,7 +588,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         }
     }
 
-    // Thông báo đúng loại hệ thống tự gửi: bài sắp đến hạn (bạn chưa xong lúc còn 20 giờ), thẻ đến hạn ôn; thông báo cũ phần lớn đã đọc.
     private void DueReminders(Func<Assignment> assignment, string title, DateTime due, List<Learner> people)
     {
         On(due.AddHours(-20), async () =>
@@ -656,7 +614,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
                 });
     }
 
-    // Thông báo trước hôm qua: người chăm chỉ đã đọc gần hết, người ít vào thì còn nhiều thông báo chưa đọc.
     private async Task MarkOldNotificationsReadAsync(List<Learner> learners, string lecturerId)
     {
         var ids = learners.Select(l => l.Id).Append(lecturerId).ToList();
@@ -774,21 +731,16 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
              ("Câu ví dụ", "We deploy the new version every Friday.")])
     ];
 
-    // ---------- Xóa dữ liệu mẫu ----------
-    // Xóa như người dùng tự xóa: lớp và bộ học vào trạng thái đã xóa, tài khoản mẫu bị xóa (ẩn danh + khóa) bằng đúng luồng quản trị.
     public async Task<int> RemoveAsync(string lecturerId, AccountDeletionService deletion, ClassroomService classrooms, AssignmentService assignments, StudyLibraryService library)
     {
-        // Lớp mẫu của người bấm và của giảng viên mẫu (gv02); xóa lớp phải do chính giảng viên chính của lớp đó.
         var mains = await db.ClassMembers.Where(m => m.Role == ClassRole.MainLecturer && m.Status == ClassMemberStatus.Active
                 && m.Classroom.DeletedAt == null && m.Classroom.Name.EndsWith(ClassSuffix)
                 && (m.UserId == lecturerId || (m.User.Email != null && m.User.Email.EndsWith("@" + Domain))))
             .Select(m => new { m.ClassroomId, m.UserId }).ToListAsync();
         var classIds = mains.Select(m => m.ClassroomId).ToList();
-        // Đề nghị chuyển lớp mẫu còn chờ thì hủy trước.
         foreach (var t in await db.ClassTransfers.Where(t => classIds.Contains(t.ClassroomId) && t.Status == ClassTransferStatus.Pending).ToListAsync()) t.Status = ClassTransferStatus.Cancelled;
         foreach (var i in await db.Invitations.Where(i => classIds.Contains(i.ClassroomId) && i.Status == InvitationStatus.Pending).ToListAsync()) i.Status = InvitationStatus.Revoked;
         await db.SaveChangesAsync();
-        // Lớp còn bài mở thì không xóa được (luật bảo vệ dữ liệu thật): đóng ngay các bài mẫu trước, lượt đang làm được nộp như khi GV bấm Đóng ngay.
         var open = await db.Assignments.Where(a => a.ClassroomId != null && classIds.Contains(a.ClassroomId.Value) && a.Status != AssignmentStatus.Closed).Select(a => a.Id).ToListAsync();
         foreach (var id in open)
         {
@@ -805,7 +757,6 @@ public sealed class ClassDemoSeedService(AppDbContext db, UserManager<Applicatio
         return demoUsers.Count;
     }
 
-    // ---------- Nội dung bộ học (tự viết) ----------
     private static readonly (string, string)[] WebCards =
     [
         ("MVC", "Mô hình chia ứng dụng thành Model (dữ liệu), View (giao diện) và Controller (xử lý yêu cầu)."),

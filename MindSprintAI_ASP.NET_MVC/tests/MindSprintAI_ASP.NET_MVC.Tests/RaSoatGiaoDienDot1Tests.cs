@@ -6,7 +6,6 @@ using Xunit;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Lỗi tìm ra khi rà độc lập giao diện 10/11/2026 (đợt 1).
 public class RaSoatGiaoDienDot1Tests
 {
     [Theory]
@@ -47,7 +46,7 @@ public class RaSoatGiaoDienDot1Tests
             new() { ["Participations"] = participations, ["Classes"] = new List<ClassMember>() }));
         var hero = html[html.IndexOf("class=\"learn-next\"", StringComparison.Ordinal)..];
         hero = hero[..hero.IndexOf("</a>", StringComparison.Ordinal)];
-        Assert.Contains("Ôn tập còn hạn", hero);              // ô nổi bật chỉ mời bài còn làm được
+        Assert.Contains("Ôn tập còn hạn", hero);
         Assert.DoesNotContain("Kiểm tra đã hết giờ", hero);
         Assert.Contains("Chờ công bố điểm", html);
         Assert.Contains("Đã quá hạn", html);

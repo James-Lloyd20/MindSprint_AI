@@ -1,6 +1,5 @@
 namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 
-// Bảng có Version được tăng tự động khi lưu, dùng chống ghi đè (ý Codex 18).
 public interface IVersioned
 {
     int Version { get; set; }
@@ -13,7 +12,6 @@ public class StudySet
     public string OwnerId { get; set; } = "";
     public ApplicationUser Owner { get; set; } = null!;
     public string Title { get; set; } = "";
-    // Danh mục tự đặt (Tiếng Anh, Lập trình… như bộ lọc danh mục FR-04 của nhóm); null = chưa xếp.
     public string? Category { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ArchivedAt { get; set; }
@@ -49,7 +47,6 @@ public class Question : IVersioned
     public int QuizId { get; set; }
     public Quiz Quiz { get; set; } = null!;
 
-    // Thứ tự gốc; báo cáo GV luôn theo thứ tự này (B4c).
     public int OrderIndex { get; set; }
     public QuestionType Type { get; set; }
     public string Prompt { get; set; } = "";
@@ -58,7 +55,6 @@ public class Question : IVersioned
     public int? TimeLimitSeconds { get; set; }
     public bool KeepOptionOrder { get; set; }
 
-    // Setting chấm của câu điền chữ/điền số (tầng 3), tạo sẵn cột.
     public bool CaseSensitive { get; set; }
     public bool AcceptNoDiacritics { get; set; }
     public bool IgnorePunctuation { get; set; }
@@ -68,7 +64,6 @@ public class Question : IVersioned
     private decimal _numberTolerance;
     public decimal? NumberAnswerExact { get; set; }
     public decimal? NumberToleranceExact { get; set; }
-    // (5) cột thêm giữ đầy đủ decimal; cột cũ 18,6 giữ tương thích, không làm tròn đáp án chấm.
     public decimal? NumberAnswer
     {
         get => NumberAnswerExact ?? _numberAnswer;
@@ -80,7 +75,6 @@ public class Question : IVersioned
         set { NumberToleranceExact = value; _numberTolerance = Math.Clamp(value, -999999999999.999999m, 999999999999.999999m); }
     }
 
-    // Khảo sát (tầng 4).
     public bool IsRequired { get; set; }
     public int? MaxLength { get; set; }
 

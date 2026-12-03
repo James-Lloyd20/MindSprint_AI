@@ -9,10 +9,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Controllers.Api;
 
-// REST API v1 (người dùng chốt mức A, 03/12/2026). Mỗi action chỉ nhận dữ liệu, gọi đúng service mà trang web đang dùng
-// (quy tắc nghiệp vụ + kiểm tra quyền nằm ở service), rồi trả JSON. Xác thực: cùng phiên đăng nhập (cookie) với trang web;
-// POST/PUT/PATCH/DELETE phải gửi header RequestVerificationToken (chống giả mạo, như mọi form của hệ thống).
-// Lỗi trả theo ProblemDetails (RFC 7807): 400 dữ liệu/nghiệp vụ, 401 chưa đăng nhập, 403 không đủ quyền, 404 không có.
 [ApiController, Authorize, Produces("application/json")]
 public abstract class ApiBase : ControllerBase
 {
@@ -28,7 +24,6 @@ public abstract class ApiBase : ControllerBase
         return new(all.Skip((page - 1) * pageSize).Take(pageSize).ToList(), page, pageSize, all.Count, pages);
     }
 
-    // Tìm không phân biệt hoa thường và dấu ("huong" khớp "Hương").
     protected static bool Matches(string? text, string? q) =>
         string.IsNullOrWhiteSpace(q) || Fold(text).Contains(Fold(q.Trim()));
     private static string Fold(string? text) => new string((text ?? "").Normalize(System.Text.NormalizationForm.FormD)
@@ -38,34 +33,29 @@ public abstract class ApiBase : ControllerBase
 
 public record PageResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total, int TotalPages);
 
-// ---------------- Hồ sơ người dùng ----------------
 public record MeDto(string Id, string? Email, string DisplayName, string Mode, bool IsAdmin, DateTime CreatedAt, DateTime? NextRenameAt);
 public record RenameInput(string? DisplayName);
 
 [Route("api/v1/me"), Tags("Tài khoản")]
 public class MeApiController(UserManagerAccessor users, ProfileService profile) : ApiBase
 {
-    /// <summary>Xem thông tin tài khoản đang đăng nhập.</summary>
-    [HttpGet]
+       [HttpGet]
     public async Task<MeDto> Get()
     {
         var u = await users.FindAsync(UserId);
         return new(u.Id, u.Email, u.DisplayName, u.CurrentMode.ToString(), u.IsSystemAdmin, u.CreatedAt, profile.NextRenameAt(u));
     }
 
-    /// <summary>Đổi tên hiển thị (như lúc đăng ký, mỗi lần cách nhau ít nhất 7 ngày).</summary>
-    [HttpPut]
+       [HttpPut]
     public async Task<IActionResult> Rename(RenameInput input) { await profile.RenameAsync(UserId, input.DisplayName); return NoContent(); }
 }
 
-// Đọc người dùng không theo dõi thay đổi (tránh giữ bản cũ sau ExecuteUpdate của ProfileService).
 public sealed class UserManagerAccessor(AppDbContext db)
 {
     public async Task<ApplicationUser> FindAsync(string id) =>
         await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id) ?? throw new ForbiddenException();
 }
 
-// ---------------- Bộ học ----------------
 public record StudySetDto(int Id, string Title, string? Category, DateTime CreatedAt);
 public record StudySetInput(string? Title, string? Category);
 
@@ -74,8 +64,7 @@ public class StudySetsApiController(StudyLibraryService library, TrashService tr
 {
     private static StudySetDto Dto(StudySet s) => new(s.Id, s.Title, s.Category, s.CreatedAt);
 
-    /// <summary>Danh sách bộ học của tôi: tìm theo tên (q), lọc theo danh mục (category), phân trang.</summary>
-    [HttpGet]
+       [HttpGet]
     public async Task<PageResult<StudySetDto>> List(string? q, string? category, int page = 1, int pageSize = 20) =>
         Paged((await library.ListOwnedAsync(UserId))
             .Where(s => Matches(s.Title, q) && (string.IsNullOrWhiteSpace(category) || string.Equals(s.Category, category.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -94,15 +83,13 @@ public class StudySetsApiController(StudyLibraryService library, TrashService tr
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, StudySetInput input) { await library.RenameStudySetAsync(id, input.Title ?? "", UserId, input.Category); return NoContent(); }
 
-    /// <summary>Xóa vào thùng rác (khôi phục được trong 30 ngày).</summary>
-    [HttpDelete("{id:int}")]
+       [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id) { await library.DeleteStudySetAsync(id, UserId); return NoContent(); }
 
     [HttpPost("{id:int}/restore")]
     public async Task<IActionResult> Restore(int id) { await trash.RestoreAsync(TrashKind.StudySet, id, UserId); return NoContent(); }
 }
 
-// ---------------- Thẻ ghi nhớ ----------------
 public record FlashcardDto(int Id, string Front, string Back, string? Example);
 public record FlashcardInput(string? Front, string? Back, string? Example);
 public record ReviewInput([property: JsonConverter(typeof(JsonStringEnumConverter))] FlashcardRating Rating);
@@ -129,8 +116,7 @@ public class FlashcardsApiController(FlashcardService cards) : ApiBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int setId, int id) { await cards.DeleteAsync(setId, id, UserId); return NoContent(); }
 
-    /// <summary>Tự đánh giá khi ôn: Remembered (Đã nhớ) hoặc NotRemembered (Chưa nhớ).</summary>
-    [HttpPost("{id:int}/review")]
+       [HttpPost("{id:int}/review")]
     public async Task<ReviewResult> Review(int setId, int id, ReviewInput input)
     {
         var (counts, _) = await cards.RateAsync(setId, null, id, input.Rating, UserId);
@@ -138,7 +124,6 @@ public class FlashcardsApiController(FlashcardService cards) : ApiBase
     }
 }
 
-// ---------------- Công việc (Kanban) ----------------
 public record TaskDto(int Id, string Title, string? Description, string Status, string Priority, int Position, DateTime? DueDate);
 public record TaskMoveInput([property: JsonConverter(typeof(JsonStringEnumConverter))] KanbanStatus Status, int Position);
 public record TaskInput(string? Title, string? Description, DateTime? DueDate,
@@ -150,8 +135,7 @@ public class TasksApiController(KanbanService kanban) : ApiBase
 {
     private static TaskDto Dto(KanbanTask t) => new(t.Id, t.Title, t.Description, t.Status.ToString(), t.Priority.ToString(), t.Position, t.DueDate);
 
-    /// <summary>Danh sách công việc: tìm (q), lọc theo cột (status: Todo/Doing/Done), phân trang.</summary>
-    [HttpGet]
+       [HttpGet]
     public async Task<PageResult<TaskDto>> List(string? q, [FromQuery] KanbanStatus? status, int page = 1, int pageSize = 50) =>
         Paged((await kanban.ListAsync(UserId)).Where(t => Matches(t.Title + " " + t.Description, q) && (status == null || t.Status == status))
             .OrderBy(t => t.Status).ThenBy(t => t.Position).Select(Dto), page, pageSize);
@@ -167,15 +151,13 @@ public class TasksApiController(KanbanService kanban) : ApiBase
     public async Task<TaskDto> Update(int id, TaskInput input) =>
         Dto(await kanban.UpdateAsync(UserId, id, new(input.Title, input.Description, input.DueDate, input.Priority, input.Status)));
 
-    /// <summary>Chuyển cột / đổi thứ tự (dùng cho kéo thả trên bảng Kanban).</summary>
-    [HttpPatch("{id:int}/move")]
+       [HttpPatch("{id:int}/move")]
     public async Task<TaskDto> Move(int id, TaskMoveInput input) => Dto(await kanban.MoveAsync(UserId, id, input.Status, input.Position));
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id) { await kanban.DeleteAsync(UserId, id); return NoContent(); }
 }
 
-// ---------------- Lịch học ----------------
 public record SlotDto(int Id, string DayOfWeek, string StartTime, string EndTime, string Topic, string? Note);
 public record SlotInput([property: JsonConverter(typeof(JsonStringEnumConverter))] DayOfWeek? DayOfWeek, TimeOnly? StartTime, TimeOnly? EndTime,
     [property: JsonConverter(typeof(JsonStringEnumConverter))] StudyTopic? Topic, string? Note);
@@ -199,7 +181,6 @@ public class ScheduleApiController(StudyScheduleService plan) : ApiBase
     public async Task<IActionResult> Delete(int id) { await plan.DeleteAsync(UserId, id); return NoContent(); }
 }
 
-// ---------------- Sổ tay AI ----------------
 public record NotebookDto(int Id, string Title, int Sources, int Notes, DateTime CreatedAt);
 public record NotebookDetail(int Id, string Title, IEnumerable<object> Sources, IEnumerable<object> Notes);
 public record TitleInput(string? Title);
@@ -242,8 +223,7 @@ public class NotebooksApiController(NotebookService notebooks) : ApiBase
     [HttpPost("{id:int}/notes")]
     public async Task<IActionResult> AddNote(int id, NoteInput input) { await notebooks.AddNoteAsync(id, input.Title, input.Content, UserId); return StatusCode(201); }
 
-    /// <summary>Hỏi AI, chỉ trả lời dựa trên nguồn của sổ tay, kèm trích dẫn (cần API key Gemini trong trang Tài khoản).</summary>
-    [HttpPost("{id:int}/ask")]
+       [HttpPost("{id:int}/ask")]
     public async Task<AskResult> Ask(int id, AskInput input)
     {
         var a = await notebooks.AskAsync(id, input.Question, UserId, HttpContext.RequestAborted);
@@ -251,7 +231,6 @@ public class NotebooksApiController(NotebookService notebooks) : ApiBase
     }
 }
 
-// ---------------- Lớp học ----------------
 public record ClassroomDto(int Id, string Name, string Role, string? JoinPolicy);
 public record ClassroomInput(string? Name, [property: JsonConverter(typeof(JsonStringEnumConverter))] ClassJoinPolicy JoinPolicy = ClassJoinPolicy.Immediate);
 public record JoinInput(string? Code);
@@ -260,14 +239,12 @@ public record MemberDto(int MemberId, string UserId, string DisplayName, string?
 [Route("api/v1/classrooms"), Tags("Lớp học")]
 public class ClassroomsApiController(ClassroomService classrooms, AppDbContext db) : ApiBase
 {
-    /// <summary>Các lớp tôi tham gia (học viên) hoặc dạy (giảng viên chính/phụ).</summary>
-    [HttpGet]
+       [HttpGet]
     public async Task<IEnumerable<ClassroomDto>> List() =>
         (await classrooms.ListMyClassesAsync(UserId)).Select(m => new ClassroomDto(m.ClassroomId, m.Classroom.Name, m.Role.ToString(),
             m.Role == ClassRole.Student ? null : m.Classroom.JoinPolicy.ToString()));
 
-    /// <summary>Giảng viên tạo lớp; trả về lớp mới kèm mã vào lớp 8 số.</summary>
-    [HttpPost]
+       [HttpPost]
     public async Task<IActionResult> Create(ClassroomInput input, [FromServices] JoinCodeService codes)
     {
         var room = await classrooms.CreateAsync(input.Name ?? "", input.JoinPolicy, UserId);
@@ -275,16 +252,14 @@ public class ClassroomsApiController(ClassroomService classrooms, AppDbContext d
         return Created($"/api/v1/classrooms/{room.Id}", new { room.Id, room.Name, JoinPolicy = room.JoinPolicy.ToString(), JoinCode = code });
     }
 
-    /// <summary>Học viên vào lớp (hoặc vào bài) bằng mã 8 số.</summary>
-    [HttpPost("join")]
+       [HttpPost("join")]
     public async Task<IActionResult> Join(JoinInput input)
     {
         var r = await classrooms.JoinByCodeAsync(input.Code, UserId);
         return Ok(new { Outcome = r.Outcome.ToString(), r.ClassroomId, r.AssignmentId });
     }
 
-    /// <summary>Giảng viên xem học viên của lớp: tìm theo tên/email (q, không cần dấu), phân trang.</summary>
-    [HttpGet("{id:int}/members")]
+       [HttpGet("{id:int}/members")]
     public async Task<PageResult<MemberDto>> Members(int id, string? q, int page = 1, int pageSize = 20)
     {
         await classrooms.EnsureLecturerAsync(id, UserId);
@@ -294,8 +269,7 @@ public class ClassroomsApiController(ClassroomService classrooms, AppDbContext d
             .Select(m => new MemberDto(m.Id, m.UserId, m.User.DisplayName, m.User.Email, m.JoinedAt)), page, pageSize);
     }
 
-    /// <summary>Giảng viên xóa học viên khỏi lớp.</summary>
-    [HttpDelete("{id:int}/members/{memberId:int}")]
+       [HttpDelete("{id:int}/members/{memberId:int}")]
     public async Task<IActionResult> RemoveMember(int id, int memberId)
     {
         await classrooms.EnsureLecturerAsync(id, UserId);
@@ -305,7 +279,6 @@ public class ClassroomsApiController(ClassroomService classrooms, AppDbContext d
     }
 }
 
-// ---------------- Bài giao ----------------
 public record AssignmentDto(int Id, int? ClassroomId, string Title, string Mode, string Status, DateTime? OpensAt, DateTime? DueAt, DateTime? TestEndsAt);
 public record PracticeInput(int ClassroomId, int QuizId, DateTime? OpensAt, DateTime? DueAt, int? MaxAttempts);
 public record GradeDto(string UserId, string DisplayName, string Status, int AttemptsUsed, decimal? Percent);
@@ -316,8 +289,7 @@ public class AssignmentsApiController(AssignmentService assignments, ClassroomSe
     private static AssignmentDto Dto(Assignment a) => new(a.Id, a.ClassroomId, a.Quiz?.Title ?? a.PaperTitle ?? "Thẻ ghi nhớ",
         a.Mode.ToString(), a.Status.ToString(), a.OpensAt, a.DueAt, a.TestEndsAt);
 
-    /// <summary>Không có classroomId: bài được giao cho tôi (học viên). Có classroomId: mọi bài của lớp (giảng viên).</summary>
-    [HttpGet]
+       [HttpGet]
     public async Task<IEnumerable<AssignmentDto>> List(int? classroomId)
     {
         if (classroomId is not { } id) return (await assignments.ListForLearnerAsync(UserId)).Select(Dto);
@@ -331,8 +303,7 @@ public class AssignmentsApiController(AssignmentService assignments, ClassroomSe
     [HttpGet("{id:int}")]
     public async Task<AssignmentDto> Get(int id) => Dto(await assignments.GetForLecturerAsync(id, UserId));
 
-    /// <summary>Giảng viên giao bài ôn tập cho lớp (học viên được giao nhận thông báo "Bài mới").</summary>
-    [HttpPost]
+       [HttpPost]
     public async Task<ActionResult<AssignmentDto>> Create(PracticeInput input)
     {
         var a = await assignments.CreatePracticeAsync(input.ClassroomId, input.QuizId,
@@ -343,19 +314,16 @@ public class AssignmentsApiController(AssignmentService assignments, ClassroomSe
     [HttpPost("{id:int}/close")]
     public async Task<IActionResult> Close(int id) { await assignments.CloseNowAsync(id, UserId); return NoContent(); }
 
-    /// <summary>Bảng điểm của bài (giảng viên).</summary>
-    [HttpGet("{id:int}/gradebook")]
+       [HttpGet("{id:int}/gradebook")]
     public async Task<IEnumerable<GradeDto>> Gradebook(int id, [FromServices] GradebookService gradebook) =>
         (await gradebook.GetReportAsync(id, UserId)).Rows.Select(r => new GradeDto(r.UserId, r.DisplayName, r.Status.ToString(), r.AttemptsUsed,
             r.Score is { Max: > 0 } s ? Math.Round(s.Raw * 100 / s.Max, 1) : null));
 }
 
-// ---------------- Xếp hạng, thống kê ----------------
 [Route("api/v1/rankings"), Tags("Xếp hạng")]
 public class RankingsApiController(RankingService ranking) : ApiBase
 {
-    /// <summary>Xếp hạng lớp: giảng viên thấy cả bảng, học viên thấy top 10 + hạng của mình. Mỗi người một hạng.</summary>
-    [HttpGet("classrooms/{id:int}")]
+       [HttpGet("classrooms/{id:int}")]
     public Task<Leaderboard> Classroom(int id) => ranking.ForClassAsync(id, UserId);
 
     [HttpGet("assignments/{id:int}")]
@@ -365,16 +333,13 @@ public class RankingsApiController(RankingService ranking) : ApiBase
 [Route("api/v1/stats"), Tags("Thống kê")]
 public class StatsApiController : ApiBase
 {
-    /// <summary>Tổng quan học tập: điểm thành thạo, số thẻ ôn hôm nay, chuỗi ngày học, độ thành thạo theo bộ học.</summary>
-    [HttpGet("overview")]
+       [HttpGet("overview")]
     public Task<OverviewPage> Overview([FromServices] OverviewService overview) => overview.GetAsync(UserId);
 
-    /// <summary>Điểm yếu theo lịch sử làm bài.</summary>
-    [HttpGet("weak-areas")]
+       [HttpGet("weak-areas")]
     public Task<WeakAreaPage> WeakAreas([FromServices] WeakAreaService weak) => weak.GetAsync(UserId);
 }
 
-// ---------------- Thông báo ----------------
 public record NotificationDto(long Id, string Type, string Text, string Url, DateTime CreatedAt, bool Read);
 
 [Route("api/v1/notifications"), Tags("Thông báo")]
@@ -397,16 +362,13 @@ public class NotificationsApiController(NotificationService notices) : ApiBase
     public async Task<IActionResult> ReadAll() { await notices.ReadAllAsync(UserId); return NoContent(); }
 }
 
-// ---------------- Quản trị ----------------
 public record AdminUserDto(string Id, string DisplayName, string? Email, DateTime CreatedAt, bool IsAdmin, bool Locked);
 public record LockInput(string? Reason, DateTime? EndsAt);
 
-// Chỉ quản trị viên (policy SystemAdmin); AdminTwoFactorMiddleware còn chặn khi quản trị viên chưa bật xác thực 2 lớp.
 [Route("api/v1/admin/users"), Tags("Quản trị"), Authorize(Policy = "SystemAdmin")]
 public class AdminUsersApiController(AdminService admin, AccountLockService locks) : ApiBase
 {
-    /// <summary>Danh sách người dùng: tìm theo tên/email (q), phân trang (20 người/trang).</summary>
-    [HttpGet]
+       [HttpGet]
     public async Task<object> List(string? q, int page = 1)
     {
         var p = await admin.UsersAsync(UserId, q, page);

@@ -1,18 +1,13 @@
-// Sổ tay AI — tương đương frontend/notebook.js + voice.js của nhóm: chế độ Theo nguồn / Gia sư, hỏi đáp có trích dẫn (lưu lịch sử
-// từng sổ trên trình duyệt này), gợi ý câu hỏi, Studio (tóm tắt, hướng dẫn ôn, hỏi đáp thường gặp, dòng thời gian, sơ đồ tư duy,
-// nghe tổng quan), Gia sư (giải bài, kiểm tra bài làm, tự luyện, lập trình), nói để nhập và nghe đọc. Nội dung hiện bằng
-// MindSprintText.markdown (Markdown + công thức KaTeX như nhóm). Không có JS thì các form thường vẫn chạy.
 (() => {
     const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
     const thread = document.getElementById('nb-thread');
     if (!thread || !tokenInput) return;
     const notebookId = thread.dataset.notebook;
     const md = text => window.MindSprintText ? window.MindSprintText.markdown(text) : escapeHtml(text).replace(/\n/g, '<br>');
-    const ESCAPES = { 38: '&amp;', 60: '&lt;', 62: '&gt;', 34: '&quot;', 39: '&#39;' }; // mã ký tự: & < > dấu nháy kép, dấu nháy đơn
+    const ESCAPES = { 38: '&amp;', 60: '&lt;', 62: '&gt;', 34: '&quot;', 39: '&#39;' };
     const escapeHtml = s => Array.from(String(s ?? ''), ch => ESCAPES[ch.charCodeAt(0)] ?? ch).join('');
     const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
 
-    // POST form-urlencoded hoặc JSON, nhận JSON; lỗi nghiệp vụ trả {error} (BusinessExceptionFilter).
     const post = async (url, data, json = false) => {
         const headers = { 'Accept': 'application/json', 'RequestVerificationToken': tokenInput.value };
         if (json) headers['Content-Type'] = 'application/json';
@@ -33,15 +28,12 @@
         return form;
     };
 
-    // ---------- Chế độ ----------
     document.querySelectorAll('.nb-mode-btn').forEach(btn => btn.addEventListener('click', () => {
         stopSpeaking();
         document.querySelectorAll('.nb-mode-btn').forEach(b => { const on = b === btn; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
         document.querySelectorAll('.nb-pane').forEach(p => { p.hidden = p.dataset.pane !== btn.dataset.mode; });
     }));
 
-    // ---------- Nghe / Dừng câu trả lời (voice.js của nhóm, FR-16) ----------
-    // Chỉ đọc khi người dùng bấm; một giọng đọc tại một lúc; đổi chế độ hoặc rời trang (đổi sổ tay, đăng xuất) thì dừng.
     const canSpeak = 'speechSynthesis' in window;
     const stopSpeaking = () => {
         if (canSpeak) speechSynthesis.cancel();
@@ -67,7 +59,6 @@
     };
     window.addEventListener('pagehide', stopSpeaking);
 
-    // ---------- Hỏi đáp theo nguồn (lịch sử lưu theo sổ) ----------
     const historyKey = `mindsprint-nb-thread-${notebookId}`;
     const clearBtn = document.querySelector('[data-clear-thread]');
     const renderTurn = (turn, saveButton = true) => {
@@ -86,7 +77,6 @@
     const history = store.get(historyKey, []);
     if (!thread.querySelector('.nb-a')) history.forEach(t => renderTurn(t));
     thread.querySelectorAll('[data-markdown]').forEach(el => { el.innerHTML = md(el.textContent); });
-    // Câu trả lời do máy chủ dựng (gửi form khi không có JS) cũng có nút Nghe.
     document.querySelector('#nb-answer .nb-a-actions')?.prepend(speakButton(document.querySelector('#nb-answer .nb-md')));
     clearBtn?.addEventListener('click', () => { store.set(historyKey, []); location.reload(); });
 
@@ -94,7 +84,6 @@
     const ask = async question => {
         const button = askForm.querySelector('button.btn-primary');
         busy(button, true);
-        // Câu hỏi mới có thể mất tới gần 1 phút (Gemini đọc nguồn rồi trích dẫn): báo đang làm để người dùng không bấm lại.
         const waiting = Object.assign(document.createElement('p'), { className: 'nb-waiting small text-muted', textContent: 'AI đang đọc nguồn và trả lời… Câu hỏi mới có thể mất tới 1 phút.' });
         waiting.setAttribute('role', 'status'); thread?.append(waiting);
         try {
@@ -110,7 +99,6 @@
     askForm?.addEventListener('submit', e => { e.preventDefault(); const q = askForm.elements.question.value.trim(); if (q) ask(q); });
     document.querySelectorAll('[data-quick-ask]').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); ask(btn.form.elements.question.value); }));
 
-    // ---------- Gợi ý câu hỏi ----------
     const chips = document.getElementById('nb-suggestions');
     chips?.querySelector('[data-suggest]')?.addEventListener('click', async e => {
         const btn = e.currentTarget; busy(btn, true);
@@ -127,7 +115,6 @@
         finally { busy(btn, false); }
     });
 
-    // ---------- Studio ----------
     const studio = document.querySelector('.nb-studio');
     const out = document.getElementById('nb-studio-out');
     const titles = { summary: 'Tóm tắt', studyguide: 'Hướng dẫn ôn', faq: 'Hỏi đáp thường gặp', timeline: 'Dòng thời gian', mindmap: 'Sơ đồ tư duy', audio: 'Nghe tổng quan' };
@@ -162,8 +149,6 @@
         finally { busy(btn, false); }
     }));
 
-    // ---------- Studio Flashcard / Trắc nghiệm: làm thử tại chỗ (quizHtml/pickAnswer của nhóm) rồi tùy chọn lưu ----------
-    // "Lưu thành bộ học" gửi đúng các dòng bản nháp tới Import/Recheck: máy chủ kiểm tra lại toàn bộ, mở trang xem trước để bấm Lưu.
     const saveSetForm = res => {
         const form = document.createElement('form');
         form.method = 'post'; form.action = studio.dataset.saveUrl;
@@ -230,7 +215,7 @@
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
     document.querySelectorAll('form[data-items]').forEach(form => form.addEventListener('submit', async e => {
-        if (!studio?.dataset.itemsUrl) return; // không có khung Studio → gửi form như cũ (trang xem trước)
+        if (!studio?.dataset.itemsUrl) return;
         e.preventDefault();
         const btn = form.querySelector('button'); busy(btn, true);
         try { showItems(await post(studio.dataset.itemsUrl, { kind: form.dataset.items })); }
@@ -238,7 +223,6 @@
         finally { busy(btn, false); }
     }));
 
-    // Nghe tổng quan: đọc kịch bản hai người dẫn bằng giọng đọc của trình duyệt (A giọng thường, B cao hơn) như audio overview của nhóm.
     const viVoice = () => window.speechSynthesis?.getVoices().find(v => v.lang?.toLowerCase().startsWith('vi'));
     const playDialogue = lines => {
         if (!('speechSynthesis' in window)) return;
@@ -250,7 +234,6 @@
         });
     };
 
-    // ---------- Gia sư ----------
     const tutor = document.getElementById('nb-tutor');
     const tutorThread = document.getElementById('nb-tutor-thread');
     let tutorHistory = [];
@@ -297,7 +280,6 @@
         finally { busy(button, false); }
     });
 
-    // ---------- Nói để nhập (như voice.js của nhóm) ----------
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     document.querySelectorAll('[data-voice-input]').forEach(mic => {
         const box = document.getElementById(mic.dataset.target);

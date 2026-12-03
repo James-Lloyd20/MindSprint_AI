@@ -27,7 +27,6 @@ public class Tang7dPureTests
             ["InputReviews"] = new Dictionary<long, InputReview> { [1] = new(["Hà Nội"], ["Hà Nội"], [false]) } }));
         Assert.Contains($">{label}</span>", html);
         Assert.Equal(score == null, !html.Contains(">Sai</span>"));
-        // Ô trả lời chưa chấm không tô đỏ như câu sai.
         var cell = System.Text.RegularExpressions.Regex.Match(html, "<p class=\"([^\"]*)\">\\s*Ô 1");
         Assert.True(cell.Success);
         Assert.Equal(score != null, cell.Groups[1].Value.Contains("text-danger"));
@@ -402,11 +401,9 @@ public class Tang7dTests
         q.Submissions.Add(new() { IsFinal = true, IsFirstAnswer = true, Score = null, ClientRequestId = Guid.NewGuid(), PayloadJson = "{\"Blanks\":[\"A\"]}" });
         q.AnswerCount = 1; await h.Db.SaveChangesAsync();
         await h.Attempts.FinishAsync(at.Id, s.Student); Assert.Equal(CriticalLabel.Pending, at.CriticalLabel);
-        // Điểm ngoài phạm vi: câu lỗi nêu đúng con số, câu vẫn chờ chấm.
         var range = await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.ManualGradeAsync(at.Id, q.Id, 5m, s.Lecturer));
         Assert.Equal("Điểm phải từ 0 đến 1.", range.Message);
         await h.Assignments.ManualGradeAsync(at.Id, q.Id, (decimal)score, s.Lecturer); Assert.Equal(expected, at.CriticalLabel);
-        // Chấm lần nữa: nói câu đã chấm rồi, không gộp với lỗi phạm vi.
         Assert.Contains("không còn chờ chấm", (await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.ManualGradeAsync(at.Id, q.Id, 0m, s.Lecturer))).Message);
     }
 

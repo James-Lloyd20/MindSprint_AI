@@ -22,13 +22,7 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
         return error;
     }
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    // gemini-2.5-flash đã ngừng cho người dùng mới (404) theo trang Models của Google, tra 2026-11-06; đổi qua Gemini:Model.
     public const string DefaultModel = "gemini-3.6-flash";
-    // Thời gian chờ: hỏi đáp có trích dẫn (QuizEdu) và kiểm tra key giữ 30 giây; việc tạo nội dung dài chuyển từ nhóm (Studio, Gia sư,
-    // gợi ý, tạo thẻ/câu hỏi, đọc ảnh) chờ tới 120 giây — nhóm cho 150 (Gemini:TotalTimeoutSeconds). Đo 15/11/2026 với
-    // gemini-3.6-flash: Studio 14–18 giây lúc bình thường, có lúc vượt 30 giây nên trước đây báo "quá lâu".
-    // Người dùng chốt 03/12/2026: hỏi đáp 30 → 60 giây. Đo 19/11: câu hỏi mới ~27 giây (sát/vượt 30, lúc được lúc báo quá giờ);
-    // hỏi lại cùng câu ~6 giây.
     public static readonly TimeSpan AskTimeout = TimeSpan.FromSeconds(60), LongTimeout = TimeSpan.FromSeconds(120);
     private static readonly string AskTooSlow = $"Gemini phản hồi quá {AskTimeout.TotalSeconds:0} giây";
     private static CancellationTokenSource AskBudget(CancellationToken outer)
@@ -80,15 +74,12 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
                 throw new JsonException();
             return result;
         }
-        // Không giữ inner exception hoặc nội dung trả về: có thể chứa bí mật từ dịch vụ ngoài.
         catch (OperationCanceledException) { throw new BusinessException(AskTooSlow + " hoặc yêu cầu đã dừng. Vui lòng thử lại."); }
         catch (HttpRequestException) { throw new BusinessException("Không kết nối được Gemini. Vui lòng thử lại sau."); }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
         { throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại."); }
     }
 
-    // (Hướng 2, 2026-11-06) "Kiểm tra key": countTokens miễn phí, không tốn lượt sinh nội dung nhưng đi qua đúng model
-    // như khi hỏi (GET thông tin model vẫn trả 200 với model đã ngừng cho người dùng mới).
     public async Task CheckKeyAsync(string key, CancellationToken cancellationToken = default)
     {
         using var budget = AskBudget(cancellationToken);
@@ -105,8 +96,6 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
         catch (HttpRequestException) { throw new BusinessException("Không kết nối được Gemini. Vui lòng thử lại sau."); }
     }
 
-    // AI tạo câu hỏi/thẻ từ văn bản (chuyển từ MindSprint-AI-D-n AiController + GeminiService): trả JSON đúng schema,
-    // kết quả chỉ là bản nháp đưa vào trang xem trước nhập Excel (ExcelTemplate.ValidateRows kiểm lại từng dòng).
     public async Task<JsonElement> GenerateAsync(string key, string text, int count, bool cards, IReadOnlyList<string>? avoid = null,
         CancellationToken cancellationToken = default)
     {
@@ -155,16 +144,11 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
         { throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại."); }
     }
 
-    // Sổ tay AI (Studio, Gia sư, gợi ý câu hỏi của nhóm — NotebookAi/TutorService): một lời nhắc → JSON đúng schema.
-    // Lời nhắc nằm ở Prompts/ (chuyển từ nhóm); nội dung người dùng/tài liệu luôn đi trong lời nhắc như DỮ LIỆU.
-    // quick: việc đơn giản (gợi ý câu hỏi) → bảo model suy nghĩ ít (thinkingLevel "low") để nhanh hơn; Studio/Gia sư giữ mặc định
-    // vì cần suy luận (giải bài). Đã thử với gemini-3.6-flash 15/11/2026: Google nhận tham số, trả đúng khuôn.
     public async Task<JsonElement> PromptJsonAsync(string key, string prompt, object schema, int maxTokens = 8192, CancellationToken cancellationToken = default, bool quick = false)
     {
         var body = new
         {
             contents = new[] { new { role = "user", parts = new[] { new { text = prompt } } } },
-            // Kiểu "object": máy tuần tự hóa theo kiểu thật, nên khi không "quick" thì không có trường thinkingConfig nào gửi đi.
             generationConfig = quick
                 ? (object)new { responseMimeType = "application/json", maxOutputTokens = maxTokens, responseSchema = schema, thinkingConfig = new { thinkingLevel = "low" } }
                 : new { responseMimeType = "application/json", maxOutputTokens = maxTokens, responseSchema = schema }
@@ -186,7 +170,6 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
         { throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại."); }
     }
 
-    // Gia sư OCR của nhóm (TutorOcrService): chỉ chép lại chữ/đề trong ảnh, không giải; chữ trong ảnh là dữ liệu, không phải lệnh.
     public async Task<string> ReadImageAsync(string key, byte[] image, string mimeType, CancellationToken cancellationToken = default)
     {
         const string prompt = "Bạn chỉ làm OCR: chép lại toàn bộ chữ và đề bài trong ảnh. Không giải, không thêm đáp án, không tự đoán dữ kiện. "
@@ -218,12 +201,6 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
         { throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại."); }
     }
 
-    // Model dự phòng (GeminiOptions.FallbackModels của nhóm): model chính hết lượt (429), ngừng (404) hoặc quá tải (500/503)
-    // thì thử lần lượt model sau. Lượt miễn phí của Google tính riêng từng model nên model dự phòng thường vẫn còn lượt.
-    // shortcut: không "tạm nghỉ" model như nhóm (key mỗi người khác nhau, 429 của người này không nói gì về key người khác);
-    // cần thì thêm bộ nhớ tạm theo key.
-    // Thử thật 16/11/2026 (model chính hết lượt): gemini-flash-lite-latest trả lời sau 1,8 giây; gemini-flash-latest (nhóm có dùng)
-    // treo quá 400 giây nên bỏ — model dự phòng treo thì người dùng chờ hết giờ mới thấy lỗi.
     public static readonly string[] DefaultFallbackModels = ["gemini-flash-lite-latest"];
     private List<string> Models()
     {
@@ -247,13 +224,11 @@ public sealed class GeminiClient(HttpClient http, IConfiguration configuration)
         }
     }
 
-    // Phân biệt key sai với cấu hình model sai: Google trả 400 cho cả hai, chỉ khác lý do trong nội dung.
     internal static async Task EnsureOkAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode) return;
         var code = (int)response.StatusCode;
         var body = code is 400 or 401 or 403 ? await response.Content.ReadAsStringAsync(cancellationToken) : "";
-        // Diễn đàn Google ghi nhận một số auth key "AQ." bị từ chối kiểu này; tách riêng để người dùng không tưởng dán sai.
         if (body.Contains("ACCESS_TOKEN_TYPE_UNSUPPORTED"))
             throw InvalidKey("Google chưa cho dùng loại API key Gemini này. Hãy tạo API key Gemini mới trong Google AI Studio; nếu vẫn lỗi, báo quản trị viên.");
         if (code == 401 || code == 403 || body.Contains("API_KEY_INVALID") || body.Contains("API key not valid"))

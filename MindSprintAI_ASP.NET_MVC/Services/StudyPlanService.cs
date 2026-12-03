@@ -6,12 +6,11 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record StudySlotInput(DayOfWeek? DayOfWeek, TimeOnly? StartTime, TimeOnly? EndTime, StudyTopic? Topic, string? Note);
 
-// Thời khóa biểu (Lịch học) của nhóm: quy tắc giữ nguyên MindSprint-AI-D-n (script.js timetableForm + StudyStatsController).
 public sealed class StudyScheduleService(AppDbContext db)
 {
     public const string NotFound = "Không tìm thấy giờ học.";
     public static readonly TimeOnly Earliest = new(6, 0), Latest = new(23, 0);
-    public const int MaxSlots = 100; // chặn lạm dụng; một tuần học thật không cần quá 100 giờ học
+    public const int MaxSlots = 100;
 
     public Task<List<StudySlot>> ListAsync(string userId) => db.StudySlots.AsNoTracking().Where(s => s.UserId == userId)
         .OrderBy(s => s.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)s.DayOfWeek).ThenBy(s => s.StartTime).ThenBy(s => s.Id).ToListAsync();
@@ -43,7 +42,6 @@ public sealed class StudyScheduleService(AppDbContext db)
         if (await db.StudySlots.Where(s => s.Id == id && s.UserId == userId).ExecuteDeleteAsync() == 0) throw new BusinessException(NotFound);
     }
 
-    // Giờ học tiếp theo tính từ thời điểm VN hiện tại (thẻ "Lịch học tiếp theo" của nhóm): hôm nay còn giờ chưa bắt đầu, rồi các ngày sau.
     public static (StudySlot Slot, int DaysAhead)? Next(IReadOnlyList<StudySlot> slots, DateTime vnNow)
     {
         var now = TimeOnly.FromDateTime(vnNow);
@@ -71,15 +69,12 @@ public sealed class StudyScheduleService(AppDbContext db)
     }
 }
 
-public record StudyToday(int CardsReviewed, int Answered, int Correct, bool Noted = false) // Noted: có ghi chú Sổ tay AI hôm nay (mục tiêu ngày của nhóm)
+public record StudyToday(int CardsReviewed, int Answered, int Correct, bool Noted = false)
 {
     public int Accuracy => Answered == 0 ? 0 : Correct * 100 / Answered;
 }
 public record StudyStreak(int Current, int Longest, DateOnly? LastDay);
 
-// Chuỗi ngày học: nhóm để trình duyệt tự gửi số thẻ đã ôn (POST /api/study/days) → dễ khai khống. Ở đây tính từ dữ liệu thật
-// QuizEdu đã ghi: mỗi lần ôn thẻ (FlashcardReview) và mỗi câu tự trả lời lần đầu (AnswerSubmission, bỏ câu hết giờ "{}").
-// Ngày học = ngày (giờ VN) có ôn thẻ hoặc làm quiz (người dùng chốt 15/11); chuỗi đứt khi bỏ trọn một ngày.
 public sealed class StudyStatsService(AppDbContext db, TimeProvider clock)
 {
     private static readonly TimeSpan Vn = TimeSpan.FromHours(7);
@@ -110,7 +105,6 @@ public sealed class StudyStatsService(AppDbContext db, TimeProvider clock)
         }
         var set = days.ToHashSet();
         var current = 0;
-        // Người dùng chốt 15/11: chuỗi chỉ đứt khi bỏ trọn một ngày — hôm nay chưa học thì vẫn tính tiếp từ hôm qua.
         var start = set.Contains(today) ? today : today.AddDays(-1);
         for (var check = start; set.Contains(check); check = check.AddDays(-1)) current++;
         return new(current, longest, prev);
@@ -118,7 +112,7 @@ public sealed class StudyStatsService(AppDbContext db, TimeProvider clock)
 
     public async Task<StudyToday> TodayAsync(string userId)
     {
-        var start = VnTime.Date(clock.GetUtcNow().UtcDateTime).ToDateTime(TimeOnly.MinValue) - Vn; // 00:00 giờ VN tính ra UTC
+        var start = VnTime.Date(clock.GetUtcNow().UtcDateTime).ToDateTime(TimeOnly.MinValue) - Vn;
         var cards = await db.FlashcardReviews.CountAsync(r => r.UserId == userId && r.ReviewedAt >= start);
         var answers = await Answers(userId, start).Select(a => a.IsCorrect).ToListAsync();
         var noted = await db.NotebookNotes.AnyAsync(n => n.Notebook.UserId == userId && n.CreatedAt >= start);

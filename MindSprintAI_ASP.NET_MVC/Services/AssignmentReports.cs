@@ -16,7 +16,6 @@ public record AssignmentReportPage(IReadOnlyList<AssignmentReportItem> Items, in
 
 public partial class AssignmentService
 {
-    // Same clock/window conditions as IsOpen + the shared test clock used in classroom summaries.
     public static AssignmentReportState ReportState(Assignment a, DateTime now) =>
         a.Status == AssignmentStatus.Closed || a.DueAt <= now || a.Mode == AssignmentMode.Test && a.TestStartedAt != null && a.TestEndsAt <= now
             ? AssignmentReportState.Closed

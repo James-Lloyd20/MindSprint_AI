@@ -10,10 +10,8 @@ public sealed class ApiKeysController(UserApiKeyService keys, GeminiClient gemin
     [HttpPost, EnableRateLimiting("ai-question")]
     public async Task<IActionResult> Save(string? apiKey, bool aiNoticeAccepted = false)
     {
-        // Không đưa key vào Model/ViewData/TempData; cả lỗi định dạng cũng chỉ quay về trang trống.
         ModelState.Clear();
         await keys.SaveAsync(apiKey, UserId, aiNoticeAccepted);
-        // (Hướng 2) kiểm tra ngay để người dùng biết key dùng được, không đợi tới câu hỏi đầu tiên.
         try { await gemini.CheckKeyAsync(await keys.UseAsync(UserId)); Success("Đã lưu API key Gemini. Dùng được."); }
         catch (BusinessException e) { await RecordRejectionAsync(e); TempData["Error"] = SavedKeyError(e); }
         return RedirectToAction("Index", "Account");

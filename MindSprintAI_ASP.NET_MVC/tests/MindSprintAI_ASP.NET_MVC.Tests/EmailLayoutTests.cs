@@ -11,9 +11,9 @@ public class EmailLayoutTests
         var html = EmailLayout.Wrap("Xác nhận <khóa> · MindSprint AI", "<p>Chào bạn</p>");
         Assert.Contains("Chào bạn", html);
         Assert.Contains(Brand.Name, html);
-        Assert.Contains("#D2E823", html); // Acid
-        Assert.Contains("#F3F7DC", html); // nền
-        Assert.Contains("<title>Xác nhận &lt;khóa&gt; · MindSprint AI</title>", html); // tiêu đề được mã hóa
+        Assert.Contains("#D2E823", html);
+        Assert.Contains("#F3F7DC", html);
+        Assert.Contains("<title>Xác nhận &lt;khóa&gt; · MindSprint AI</title>", html);
         foreach (var banned in new[] { "fonts.googleapis", "fonts.gstatic", "<link", "<script", "url(http", "<img" })
             Assert.DoesNotContain(banned, html);
     }
@@ -24,8 +24,8 @@ public class EmailLayoutTests
         var url = "http://localhost:5216/Account/ConfirmEmail?userId=1&code=abc";
         var html = EmailLayout.Wrap("Xác minh", $"<p>Bấm:</p><p><a href=\"{url}\">{url}</a></p><p><a href=\"{url}\">Xác nhận khóa</a></p>");
         Assert.Contains($"href=\"{url}\"", html);
-        Assert.Contains("Mở liên kết", html);          // địa chỉ dài thành chữ dễ hiểu
-        Assert.Contains("Nếu nút không bấm được", html); // vẫn có địa chỉ để sao chép
+        Assert.Contains("Mở liên kết", html);
+        Assert.Contains("Nếu nút không bấm được", html);
         Assert.Contains(">Xác nhận khóa</a>", html);
     }
 
@@ -46,12 +46,10 @@ public class EmailLayoutTests
         Assert.Contains("<meta name=\"color-scheme\" content=\"light dark\">", html);
         Assert.DoesNotContain("light only", html);
         Assert.Contains("@media (prefers-color-scheme:dark)", html);
-        Assert.Contains("[data-ogsc] .rk-text", html); // Outlook.com
-        Assert.Contains("#131317", html); // nền tối giống web
-        // Mỗi phần có màu đều gắn lớp để bản tối ghi đè được.
+        Assert.Contains("[data-ogsc] .rk-text", html);
+        Assert.Contains("#131317", html);
         foreach (var css in new[] { "rk-bg", "rk-logo", "rk-card", "rk-band", "rk-text", "rk-mark", "rk-muted", "rk-link", "rk-btn", "rk-on-acid", "rk-code" })
             Assert.Contains($"class=\"{css}\"", html);
-        // Bản sáng giữ nguyên màu inline (Gmail chỉ dùng bản này).
         Assert.Contains("background:#F3F7DC", html);
     }
 
@@ -73,7 +71,6 @@ public class EmailLayoutTests
         var htmlText = new StreamReader(html.ContentStream).ReadToEnd();
         Assert.Contains("Chào bạn", htmlText);
         Assert.Contains("#D2E823", htmlText);
-        // Phần chữ thường (chống bị xếp vào thư rác vì chỉ có HTML): không còn thẻ, liên kết in rõ địa chỉ.
         Assert.False(message.IsBodyHtml);
         Assert.DoesNotContain("<", message.Body);
         Assert.Contains("vào đây: https://mindsprint.example/x?a=1&b=2", message.Body);

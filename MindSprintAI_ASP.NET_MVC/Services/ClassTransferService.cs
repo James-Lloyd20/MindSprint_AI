@@ -40,14 +40,13 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
             RefuseStudent(members.SingleOrDefault(m => m.UserId == receiver.Id));
         }
         var invite = await invitations.CreateAsync(id, email ?? "", userId, InvitationKind.Transfer, stays);
-        invite.TransferFromUserId = main.UserId; // Admin có thể gửi thay; vẫn giữ đúng GV chính gốc.
+        invite.TransferFromUserId = main.UserId;
         await invitations.NotifySentAsync(invite);
-        db.Audit?.Add(admin ? AuditAction.AdminTransferOffered : AuditAction.TransferOffered, "Classroom", id, userId); // (NK3)
+        db.Audit?.Add(admin ? AuditAction.AdminTransferOffered : AuditAction.TransferOffered, "Classroom", id, userId);
         if (receiver == null)
         {
             await db.SaveChangesAsync(); await tx.CommitAsync();
             await invitations.AfterInviteAsync(invite);
-            // (L3) chưa có tài khoản: chưa tạo chuyển lớp, nhận qua trang lời mời chung.
             return new ClassTransfer { ClassroomId = id };
         }
         var row = new ClassTransfer { ClassroomId = id, FromUserId = main.UserId, ToUserId = receiver.Id,
@@ -71,7 +70,7 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
         await classrooms.EnsureMainLecturerAsync(row.ClassroomId, userId);
         row.Status = ClassTransferStatus.Cancelled;
         var invitation = await FinishInvitationAsync(row, InvitationStatus.Revoked, "Đề nghị chuyển lớp đã được hủy.");
-        db.Audit?.Add(AuditAction.TransferCancelled, "ClassTransfer", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.TransferCancelled, "ClassTransfer", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         await notifications.PushAsync(row.FromUserId, row.ToUserId);
         if (invitation != null) await invitations.AfterFinishAsync(invitation);
@@ -105,7 +104,6 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
         }
         else
         {
-            // (49B, C3, 51C) khóa soạn quiz/bộ học trước các bài; tránh vòng chờ với sửa đề/ẩn nội dung.
             var used = await db.Assignments.Where(a => a.ClassroomId == row.ClassroomId)
                 .Select(a => new { a.Id, SetId = a.StudySetId ?? a.Quiz!.StudySetId }).ToListAsync();
             var setByAssignment = used.ToDictionary(a => a.Id, a => a.SetId);
@@ -130,7 +128,6 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
                 await db.SaveChangesAsync();
                 foreach (var assignment in classAssignments)
                 {
-                    // Bài đã đóng dùng quiz đã xóa giữ tham chiếu lịch sử, không nhân bản quiz đã xóa.
                     if (assignment.QuizId is { } oldQuizId && copy.Quizzes.TryGetValue(oldQuizId, out var quiz))
                     {
                         await CopyRegradesAsync(assignment, quiz);
@@ -142,7 +139,6 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
                         if (copy.Cards.TryGetValue(p.FlashcardId, out var card)) p.FlashcardId = card.Id;
                 }
             }
-            // (48A) nhả vai cũ trước khi gán vai mới để không vi phạm unique GV chính.
             sender.Role = ClassRole.AssistantLecturer;
             sender.Status = row.FromUserStays ? ClassMemberStatus.Active : ClassMemberStatus.Left;
             sender.LeftAt = row.FromUserStays ? null : Now;
@@ -157,7 +153,7 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
             row.Status = ClassTransferStatus.Accepted; row.AcceptedAt = Now;
             invitation = await FinishInvitationAsync(row, InvitationStatus.Accepted, "Người nhận đã nhận lớp; bài giao và kết quả được giữ nguyên.");
         }
-        db.Audit?.Add(accept ? AuditAction.TransferAccepted : AuditAction.TransferDeclined, "ClassTransfer", id, userId); // (NK3)
+        db.Audit?.Add(accept ? AuditAction.TransferAccepted : AuditAction.TransferDeclined, "ClassTransfer", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         await notifications.PushAsync(row.FromUserId, row.ToUserId);
         if (invitation != null) await invitations.AfterFinishAsync(invitation);
@@ -170,7 +166,6 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
         else
         {
             await NotifyBothAsync(row, text);
-            // (L2, L7) đề nghị có từ trước migration vẫn gửi email kết quả cho người mời.
             invite = new Invitation { Kind = InvitationKind.Transfer, ClassroomId = row.ClassroomId, InviterId = row.FromUserId,
                 RecipientId = row.ToUserId, Status = status, CreatedAt = row.CreatedAt, ExpiresAt = row.ExpiresAt ?? row.CreatedAt.AddDays(7) };
         }
@@ -190,14 +185,13 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
             if (row.ExpiresAt <= Now || !accept)
             {
                 await invitations.FinishAsync(row, row.ExpiresAt <= Now ? InvitationStatus.Expired : InvitationStatus.Declined);
-                if (row.ExpiresAt > Now) db.Audit?.Add(AuditAction.TransferDeclined, "Invitation", id, userId); // (NK3)
+                if (row.ExpiresAt > Now) db.Audit?.Add(AuditAction.TransferDeclined, "Invitation", id, userId);
                 await db.SaveChangesAsync(); await tx.CommitAsync(); await invitations.AfterFinishAsync(row);
                 if (row.ExpiresAt <= Now) throw new BusinessException("Lời mời đã hết hạn sau 7 ngày.");
                 return;
             }
             if (row.TransferId == null)
             {
-                // (L3, L4) tạo đề nghị thường; phần nhận/chuyển dữ liệu chỉ có DecideAsync.
                 var fromUserId = row.TransferFromUserId ?? row.InviterId;
                 await invitations.EnsureMainAsync(row.ClassroomId, fromUserId);
                 RefuseStudent(await db.ClassMembers.SingleOrDefaultAsync(m => m.ClassroomId == row.ClassroomId && m.UserId == userId));
@@ -236,7 +230,6 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
 
     private async Task CopyRegradesAsync(Assignment a, Quiz quiz)
     {
-        // (49B) lượt cũ dùng khóa cũ; lượt mới dùng Id câu/lựa chọn của bản sao.
         foreach (var r in a.Regrades.ToList())
         {
             var source = await db.Questions.AsNoTracking().Include(q => q.Options).SingleAsync(q => q.Id == r.QuestionId);
@@ -265,7 +258,6 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
 
     private async Task NotifyBothAsync(ClassTransfer row, string text)
     {
-        // (mục 14) ghi tên lớp để người nhận biết đề nghị nào.
         var room = await db.Classrooms.Where(c => c.Id == row.ClassroomId).Select(c => c.Name).SingleAsync();
         foreach (var uid in new[] { row.FromUserId, row.ToUserId }.Distinct())
             await notifications.AddAsync(uid, NotificationType.Transfer, new($"Lớp \"{room}\": {text}", $"/ClassTransfers/Details/{row.Id}", row.ClassroomId, row.Id));
@@ -278,7 +270,7 @@ public class ClassTransferService(AppDbContext db, ClassroomService classrooms, 
     public async Task<List<Classroom>> AdminClassesAsync(string adminId)
     {
         await AdminService.EnsureAsync(db, adminId, Now);
-        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedTransfers, "Classroom", "", adminId); // (NK3)
+        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedTransfers, "Classroom", "", adminId);
         var cutoff = Now.AddDays(-30); var now = Now;
         return await db.Classrooms.Where(c => c.DeletedAt == null && c.Members.Any(m => m.Role == ClassRole.MainLecturer
             && m.Status == ClassMemberStatus.Active && db.AccountLocks.Any(l => l.UserId == m.UserId && l.UnlockedAt == null

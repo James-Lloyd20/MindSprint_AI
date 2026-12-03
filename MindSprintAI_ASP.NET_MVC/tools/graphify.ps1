@@ -1,4 +1,3 @@
-# Run from any directory. Uses the uv-installed executable if PATH is stale.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $graphifyCommand = Get-Command graphify -CommandType Application -ErrorAction SilentlyContinue

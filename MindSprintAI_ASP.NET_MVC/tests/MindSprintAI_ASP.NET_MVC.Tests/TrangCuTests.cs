@@ -8,7 +8,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Thử tải A4 (14/11/2026): trang làm bài có mã chống giả mạo đã cũ → mọi thao tác bị 400 trống, trang chỉ báo "hãy thử lại".
 public class TrangCuTests
 {
     private static ResultExecutingContext Run(IActionResult result, string? header = null, string? accept = null)
@@ -23,8 +22,8 @@ public class TrangCuTests
     }
 
     [Theory]
-    [InlineData("cu", null)]                 // play.js: fetch kèm header mã
-    [InlineData(null, "application/json")]   // screen-monitor.js: gửi form, đòi JSON
+    [InlineData("cu", null)]
+    [InlineData(null, "application/json")]
     public void MaCuGuiTuTrang_NhanJsonTaiLai(string? header, string? accept)
     {
         var context = Run(new AntiforgeryValidationFailedResult(), header, accept);
@@ -35,7 +34,6 @@ public class TrangCuTests
         Assert.Contains("tải lại trang", body);
     }
 
-    // "Mở câu" xin HTML: lỗi nghiệp vụ (kể cả "Hệ thống đang bận") phải về JSON, không chuyển hướng về trang trước.
     [Fact]
     public void LoiNghiepVuTuFetchCoHeaderMa_TraJsonDuXinHtml()
     {

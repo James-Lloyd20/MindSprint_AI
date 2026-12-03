@@ -2,7 +2,6 @@
 @model NotebookPage
 @{
     ViewData["Title"] = "Sổ tay AI";
-    // Bố cục trang "Sổ tay AI" của nhóm (docs/giao-dien-nhom/06): cột "Sổ tay & Nguồn" bên trái · khung hỏi đáp · nút nhanh · ô hỏi có giọng nói.
     var nb = Model.Current;
 }
 <header class="page-head">
@@ -77,7 +76,6 @@
         }
         else
         {
-            @* Hai chế độ như nhóm (notebook.js nb-mode-btn): Theo nguồn (hỏi đáp có trích dẫn) · Gia sư (giải/kiểm tra/gợi ý/lập trình). *@
             <div class="nb-modes" role="radiogroup" aria-label="Chế độ trò chuyện">
                 <button type="button" class="nb-mode-btn is-active" role="radio" aria-checked="true" data-mode="source">Theo nguồn</button>
                 <button type="button" class="nb-mode-btn" role="radio" aria-checked="false" data-mode="tutor">Gia sư</button>

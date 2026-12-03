@@ -37,7 +37,6 @@ public class Tang5d1PureTests
     [Fact]
     public void FormDoiChinhSachNguoiLaKhopTenThamSo()
     {
-        // Hồi quy: ô "StrangerPolicy" của partial phải khớp tên tham số action, không thì luôn nhận giá trị 0.
         var view = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../Views/Shared/_StrangerPolicy.cshtml"));
         Assert.Contains("name=\"StrangerPolicy\"", view);
         var param = typeof(MindSprintAI_ASP.NET_MVC.Controllers.AssignmentsController).GetMethod("ChangeStrangerPolicy")!.GetParameters();
@@ -97,20 +96,13 @@ public class Tang5d1PureTests
         {
             "Learn.Assignment", "Learn.TestStatus", "Learn.Start", "Learn.Play", "Learn.Review", "Learn.State", "Learn.Answer",
             "Learn.Draft", "Learn.Flag", "Learn.OpenQuestion", "Learn.Finish", "Learn.Exit", "Learn.Takeover",
-            // (7e/F6, F7b, H2) khách đồng ý, xin/hủy chuyển máy và gửi theo dõi của chính lượt mình.
             "Learn.Consent", "Learn.CancelDeviceChange", "Learn.DeviceChangeState", "Learn.ScreenEvent", "DeviceSignals.Light",
             "Classrooms.Join", "Account.Register", "Account.Login", "Account.Logout", "Account.ConfirmEmail", "Account.RegisterPassword", "Account.ResendConfirmation",
-            // Bước 2FA tiếp tục đăng nhập tài khoản thật để gộp khách; quản lý 2FA vẫn bị chặn.
             "Account.LoginTwoFactor", "Account.SendTwoFactorEmail",
-            // OAuth tiếp tục đăng nhập/gộp khách; nối/gỡ provider vẫn chỉ cho tài khoản thật.
             "Account.ExternalLogin", "Account.ExternalLoginCallback",
-            // Passkey đăng nhập tài khoản thật/gộp khách; tạo và quản lý passkey vẫn chặn khách.
             "Account.PasskeyRequestOptions", "Account.PasskeyLogin", "Account.TwoFactorPasskeyOptions", "Account.TwoFactorPasskeyLogin",
-            // (7d/D1a, D3b) khách được đổi chế độ và xem lịch sử của chính phiên trong bài giao.
             "Flashcards.Study", "Flashcards.Rate", "Flashcards.ChangeMode", "Flashcards.History",
-            // Pháp lý: khách đọc được Chính sách/Điều khoản/Trợ giúp và đồng ý lại khi chính sách đổi phiên bản.
             "Home.Privacy", "Home.Terms", "Home.Help", "Account.AcceptPolicy",
-            // Bài làm theo đề (16/11/2026): khách làm bài như bài quiz; service tự kiểm chủ lượt / người có lượt / GV của lớp.
             "Papers.Exam", "Papers.File", "Papers.Save", "Papers.Upload", "Papers.DeleteFile"
         };
         Assert.True(actions.Count > 80);
@@ -141,7 +133,6 @@ public class Tang5d1PureTests
     [Fact]
     public void KhoaNgoaiKhachVaModelKhopSnapshot()
     {
-        // MindSprint gộp migration Tang5d1 vào KhoiTao: kiểm khóa ngoại trên model thay vì trên migration lịch sử.
         using var db = DatabaseFixture.NewContext();
         var migrations = db.GetService<IMigrationsAssembly>();
         Assert.Contains(db.Model.FindEntityType(typeof(Participant))!.GetForeignKeys(), fk => fk.PrincipalEntityType.ClrType == typeof(Guest));
@@ -282,7 +273,6 @@ public class Tang5d1Tests
         Assert.NotEqual(first.Id, other.Id);
         Assert.Equal("Hoa (2)", other.DisplayName);
         Assert.Equal("Hoa (2)", (await h.Db.Participants.SingleAsync(p => p.GuestId == other.Id)).GuestDisplayName);
-        // 14/11/2026: chỉ đọc tên có thể trùng (SQL) — vẫn không phân biệt hoa thường; tên gần giống không bị thêm số.
         Assert.Equal("hoa (3)", (await Guests(h).JoinAsync(s.Assignment.Id, "hoa", GuestService.NewToken())).DisplayName);
         Assert.Equal("Hoa_", (await Guests(h).JoinAsync(s.Assignment.Id, "Hoa_", GuestService.NewToken())).DisplayName);
         Assert.Equal(GuestService.HashToken(token), first.BrowserTokenHash); Assert.NotEqual(token, first.BrowserTokenHash);
@@ -470,7 +460,7 @@ public class Tang5d1Tests
         SecurityRound4PureTests.VerifiedForm(http);
         var route = new RouteData(); route.Values["controller"] = "Account"; route.Values["action"] = "Register";
         controller.ControllerContext = new ControllerContext { HttpContext = http, RouteData = route };
-        controller.Url = new FakeUrl(controller.ControllerContext); // không chạy routing thật trong test
+        controller.Url = new FakeUrl(controller.ControllerContext);
         controller.TempData = new TempDataDictionary(http, new FakeTempData());
         var email = Guid.NewGuid() + "@test.vn";
         Assert.Equal("CheckEmail", Assert.IsType<ViewResult>(await controller.Register(new RegisterModel
@@ -479,7 +469,6 @@ public class Tang5d1Tests
         Assert.False(user.EmailConfirmed); Assert.Null(guest.MergedIntoUserId);
         var model = new LoginModel { Email = email, Password = "Valid123!" };
         Assert.IsType<ViewResult>(await controller.Login(model)); Assert.Null(guest.MergedIntoUserId);
-        // Link cũ chuyển tới đặt mật khẩu; chỉ POST lưu mới xác minh rồi đăng nhập lại.
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await identity.Users.GenerateEmailConfirmationTokenAsync(user)));
         Assert.Equal("RegisterPassword", Assert.IsType<RedirectToActionResult>(await controller.ConfirmEmail(user.Id, code)).ActionName);
         Assert.False(user.EmailConfirmed); controller.ModelState.Clear();
@@ -518,7 +507,7 @@ public class Tang5d1Tests
         await h.Assignments.ChangeStrangerPolicyAsync(s.Assignment.Id, StrangerPolicy.Allow, s.Lecturer);
         var turnstile = Tang5bPureTests.Turnstile(); var guard = new JoinCodeGuardService(h.Db, h.Codes, h.Clock, turnstile);
         identity.Http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.52.72.1");
-        var browser = new string('A', 64); identity.Http.Request.Headers.Cookie = $"{LearnDevice.CookieName}={browser}"; // khách đếm theo trình duyệt (13/11/2026)
+        var browser = new string('A', 64); identity.Http.Request.Headers.Cookie = $"{LearnDevice.CookieName}={browser}";
         for (var i = 0; i < 10; i++) await Assert.ThrowsAsync<BusinessException>(() => guard.ResolveAsync("sai", null, null, "10.52.72.1", browser));
         var controller = new ClassroomsController(h.Classrooms, h.Assignments, h.Codes, guard, turnstile, Guests(h), identity.SignIn);
         var http = identity.Http; http.User = Tang5d1PureTests.GuestPrincipal();
@@ -529,7 +518,6 @@ public class Tang5d1Tests
         Assert.IsType<ViewResult>(await controller.Join(await Code(h, s), "Hoa"));
         Assert.Equal(true, controller.ViewData["ChallengeRequired"]);
         Assert.False(await h.Db.Participants.AnyAsync(p => p.AssignmentId == s.Assignment.Id && p.GuestId != null));
-        // Pháp lý C3: khách mới chưa tick ô đồng ý thì chưa vào được.
         http.Request.Form = new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues> { ["cf-turnstile-response"] = "verified-by-fake" });
         Assert.IsType<ViewResult>(await controller.Join(await Code(h, s), "Hoa"));
         Assert.False(await h.Db.Participants.AnyAsync(p => p.AssignmentId == s.Assignment.Id && p.GuestId != null));
@@ -576,7 +564,6 @@ public class Tang5d1Tests
         var token = GuestService.NewToken(); var guest = await Guests(h).JoinAsync(s.Assignment.Id, "Hoa", token);
         var a = await Do(h, s, guest.UserId);
         using var left = DatabaseFixture.NewContext(); using var right = DatabaseFixture.NewContext();
-        // Nạp trước để bắt lỗi DbContext giữ Guest.MergedIntoUserId cũ sau khi chờ khóa.
         await left.Guests.Include(g => g.User).SingleAsync(g => g.Id == guest.Id);
         await right.Guests.Include(g => g.User).SingleAsync(g => g.Id == guest.Id);
         var results = await Task.WhenAll(new GuestService(left, h.Clock, h.Notifier).MergeAsync(token, s.Student),
@@ -669,7 +656,6 @@ public class Tang5d1Tests
     }
 }
 
-// Đồ giả tối thiểu cho test controller: không cần routing/TempData thật.
 internal sealed class FakeUrl(ActionContext context) : IUrlHelper
 {
     public ActionContext ActionContext { get; } = context;

@@ -22,7 +22,6 @@ public class SrsDueService(AppDbContext db, TimeProvider clock)
                 && p.SrsBox != null && p.SrsDueDate != null && p.SrsDueDate > today));
     }
 
-    // (D5b, D5c) cùng điều kiện Leitner.IsDue: chưa có hộp/hạn cũng được tính đến hạn, theo ngày VN.
     public IQueryable<SrsDueCard> PersonalCards()
     {
         var today = VnTime.Date(clock.GetUtcNow().UtcDateTime);
@@ -38,7 +37,6 @@ public class SrsDueService(AppDbContext db, TimeProvider clock)
         .GroupBy(c => c.StudySetId).Select(g => new { StudySetId = g.Key, Count = g.Count() })
         .ToDictionaryAsync(g => g.StudySetId, g => g.Count);
 
-    // (D5c) chỉ các lượt tham gia được phép học; mỗi bài là một ngữ cảnh SRS riêng.
     public IQueryable<SrsDueCard> AssignmentCards()
     {
         var now = clock.GetUtcNow().UtcDateTime; var today = VnTime.Date(now);

@@ -74,17 +74,17 @@ public class Tang4DbTests
         Assert.Equal(2, choice[0].Submissions.Count);
         Assert.Single(choice[0].Submissions, x => x.IsFinal);
         foreach (var q in choice.Skip(1).Take(4)) await Answer(h, a, q, s.Student);
-        Assert.Null(a.MasteryReachedAt); // 5/7 chưa đủ 80%.
+        Assert.Null(a.MasteryReachedAt);
         await Answer(h, a, choice[5], s.Student);
         var reachedAt = a.MasteryReachedAt;
-        Assert.NotNull(reachedAt); // 6/7 mới đạt.
+        Assert.NotNull(reachedAt);
         await Assert.ThrowsAsync<BusinessException>(() => Attempts(h).FinishAsync(a.Id, s.Student));
         await Answer(h, a, choice[6], s.Student, false);
         Assert.Equal(reachedAt, a.MasteryReachedAt);
         Assert.True(a.Participant.MasteryReached);
         var input = a.Questions.Single(q => Snap(q).Type == QuestionType.TextInput);
         await Answer(h, a, input, s.Student);
-        Assert.Equal(7, a.FirstScore); // (24A) câu lần đầu sau mốc vẫn vào điểm.
+        Assert.Equal(7, a.FirstScore);
         foreach (var q in a.Questions.Where(q => SurveyRules.IsSurvey(Snap(q).Type)))
         {
             await Answer(h, a, q, s.Student);
@@ -209,7 +209,6 @@ public class Tang4DbTests
     [Fact]
     public async Task KiemTraThieuKhaoSatBatBuocVanChoCongBoDiemNhuNguoiKhac()
     {
-        // (54B, B5b) nhãn thiếu khảo sát không được biến bài chờ công bố thành "Hoàn thành".
         using var h = new Harness();
         var s = await Mixed(h, choices: 1, input: false, threshold: null, test: true);
         var a = await Attempts(h).StartAsync(s.Assignment.Id, s.Student);

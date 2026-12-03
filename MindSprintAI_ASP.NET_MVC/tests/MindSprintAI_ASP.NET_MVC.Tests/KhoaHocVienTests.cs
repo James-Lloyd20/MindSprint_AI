@@ -6,8 +6,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Thử tải 13/11/2026: 650 khách cùng làm bài thì mọi thao tác xếp hàng qua MỘT khóa riêng của dòng bài.
-// Người dùng duyệt: học viên khóa CHUNG dòng bài + khóa riêng "ngăn kéo" của chính mình; GV khóa ĐỘC QUYỀN, chờ học viên đang thao tác.
 [Collection("db")]
 public class KhoaHocVienTests
 {
@@ -27,7 +25,7 @@ public class KhoaHocVienTests
         await using var dbA = DatabaseFixture.NewContext(); await using var txA = await dbA.Database.BeginTransactionAsync();
         await Learner(dbA, s.Assignment.Id, "hoc-vien-a");
         await using var dbB = DatabaseFixture.NewContext(); await using var txB = await dbB.Database.BeginTransactionAsync();
-        await Finishes(Learner(dbB, s.Assignment.Id, "hoc-vien-b")); // khóa riêng cũ: B phải chờ A xong
+        await Finishes(Learner(dbB, s.Assignment.Id, "hoc-vien-b"));
     }
 
     [Fact]
@@ -51,7 +49,7 @@ public class KhoaHocVienTests
         await Learner(dbA, s.Assignment.Id, "hoc-vien-a");
         await using var dbT = DatabaseFixture.NewContext(); await using var txT = await dbT.Database.BeginTransactionAsync();
         var teacher = Teacher(dbT, s.Assignment.Id);
-        Assert.True(await StillWaiting(teacher)); // GV đóng bài/đổi hạn không chen vào giữa một lần lưu của học viên
+        Assert.True(await StillWaiting(teacher));
         await txA.CommitAsync(); await txA.DisposeAsync();
         await Finishes(teacher);
     }
@@ -76,19 +74,18 @@ public class KhoaHocVienTests
         await using var db = DatabaseFixture.NewContext(); var tx = await db.Database.BeginTransactionAsync();
         await Learner(db, s.Assignment.Id, "hoc-vien-a");
         await Assert.ThrowsAsync<InvalidOperationException>(() => Teacher(db, s.Assignment.Id));
-        await tx.RollbackAsync(); await tx.DisposeAsync(); // thả khóa chung trước khi thử phần sau
+        await tx.RollbackAsync(); await tx.DisposeAsync();
         await using var db2 = DatabaseFixture.NewContext(); await using var tx2 = await db2.Database.BeginTransactionAsync();
-        await Teacher(db2, s.Assignment.Id); await Learner(db2, s.Assignment.Id, "gv-xem-nhu-hoc-vien"); await Teacher(db2, s.Assignment.Id); // đã độc quyền thì không sao
+        await Teacher(db2, s.Assignment.Id); await Learner(db2, s.Assignment.Id, "gv-xem-nhu-hoc-vien"); await Teacher(db2, s.Assignment.Id);
     }
 
     [Fact]
     public async Task TrangTheoDoiCuaGiaoVienKhongBatCaLopCho()
     {
-        // Tài khoản 2 rà 13/11/2026: trang Live tự làm mới ~mỗi giây; nếu vẫn khóa độc quyền cả bài thì cả lớp đứng hình theo nhịp đó.
         using var h = new Harness(); var s = await h.ScenarioAsync(1);
         await using var dbA = DatabaseFixture.NewContext(); await using var txA = await dbA.Database.BeginTransactionAsync();
         await Learner(dbA, s.Assignment.Id, "hoc-vien-dang-luu");
-        await Finishes(h.Gradebook.GetReportAsync(s.Assignment.Id, s.Lecturer)); // không chờ học viên đang lưu bài
+        await Finishes(h.Gradebook.GetReportAsync(s.Assignment.Id, s.Lecturer));
     }
 
     [Fact]
@@ -104,7 +101,6 @@ public class KhoaHocVienTests
     [Fact]
     public async Task TienDoTheCaNhanKhoaTheoTungNguoi()
     {
-        // Tự ôn thẻ trước đây khóa dòng bộ học → cả lớp tự ôn cùng bộ xếp hàng. Nay khóa theo (bộ học, người).
         using var h = new Harness(); var s = await h.ScenarioAsync(1);
         var cards = Lock.GetMethod("PersonalCardsAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
         Task Cards(AppDbContext db, string user) => (Task)cards.Invoke(null, [db, s.Quiz.StudySetId, user])!;
@@ -114,7 +110,7 @@ public class KhoaHocVienTests
         await Finishes(Cards(dbB, "nguoi-b"));
         await using var dbC = DatabaseFixture.NewContext(); await using var txC = await dbC.Database.BeginTransactionAsync();
         var sameUser = Cards(dbC, "nguoi-a");
-        Assert.True(await StillWaiting(sameUser)); // hai tab của cùng một người vẫn xếp hàng
+        Assert.True(await StillWaiting(sameUser));
         await txA.CommitAsync(); await txA.DisposeAsync();
         await Finishes(sameUser);
     }
@@ -150,7 +146,6 @@ public class KhoaHocVienTests
     [Fact]
     public async Task BangTheoDoiChiNapCauCuaLuotDangMoMaVanDungTienDoVaDiem()
     {
-        // Thử tải 14/11/2026: không nạp đề của lượt đã xong (trừ khi có mốc thuộc bài / "cho điểm tối đa").
         using var h = new Harness(); var s = await h.ScenarioAsync(2);
         var other = await h.UserAsync("HV xong"); await h.Classrooms.JoinByCodeAsync(s.ClassCode, other);
         async Task<long> AnswerFirst(string user, bool finish)
@@ -197,7 +192,6 @@ public class KhoaHocVienTests
         Assert.Equal(15, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
-    // Thử tải P2 14/11/2026: một hàng chung cho cả bài → 213/650 khách không vào được. Nay chỉ tên có thể trùng mới chờ nhau.
     [Fact]
     public async Task KhachKhacTenKhongChoNhau_TenCoTheTrungVanXepHangVaKhongTrung()
     {
@@ -210,8 +204,8 @@ public class KhoaHocVienTests
         });
         await using var holder = DatabaseFixture.NewContext(); var tx = await holder.Database.BeginTransactionAsync();
         await (Task)Lock.GetMethod("GuestNameAsync", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [holder, s.Assignment.Id, "Lan"])!;
-        await Finishes(Join("Minh"));                       // tên khác: không chờ người đang giữ hàng "Lan"
-        var sameName = Join("lan (2)");                     // cùng tên gốc "lan" (khác hoa thường, có hậu tố): phải chờ
+        await Finishes(Join("Minh"));
+        var sameName = Join("lan (2)");
         Assert.True(await StillWaiting(sameName));
         await tx.CommitAsync(); await tx.DisposeAsync();
         await Finishes(sameName);

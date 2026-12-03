@@ -28,7 +28,6 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
         && long.TryParse(principal.FindFirstValue(SignInTimeClaim), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
         && seconds <= now.ToUnixTimeSeconds() && seconds >= now.ToUnixTimeSeconds() - 600;
 
-    // Refresh cookie/stamp không được biến phiên cũ thành một lần đăng nhập mới.
     public static void PreserveSignInTime(ClaimsPrincipal? current, ClaimsPrincipal? renewed)
     {
         if (current != null && renewed != null
@@ -38,7 +37,6 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
     }
     public static readonly TimeSpan EmailLifetime = TimeSpan.FromMinutes(5);
     private DateTimeOffset Now => clock.GetUtcNow();
-    // Bỏ khoảng trắng/gạch ngang: người dùng hay gõ "ABCDE FGHIJ" hoặc thiếu dấu "-" của "ABCDE-FGHIJ".
     public static string HashRecovery(string code) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
         new string(code.Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray()).ToUpperInvariant())));
     public static string GroupKey(string key) => string.Join(' ', Enumerable.Range(0, (key.Length + 3) / 4).Select(i => key.Substring(i * 4, Math.Min(4, key.Length - i * 4))));
@@ -51,8 +49,6 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
         if (!result.Succeeded) throw new BusinessException("Tài khoản vừa thay đổi. Hãy tải lại và thử lại.");
     }
 
-    // Có key chưa có nghĩa là đã xác nhận app. Cờ xác nhận là dấu băm của đúng key đã được nhập mã:
-    // key bị tạo lại (đặt lại, hoặc key cũ không giải mã được) thì cờ tự hết hiệu lực, không thể "kế thừa" xác nhận cũ.
     public static string ConfirmationOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("confirmed:" + key)));
     public static async Task<bool> HasAuthenticatorAsync(UserManager<ApplicationUser> users, ApplicationUser user)
     {
@@ -87,7 +83,6 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
     public async Task<PendingTwoFactor?> PendingAsync()
     {
         var ticket = await signIn.Context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
-        // Identity dùng cùng scheme cho challenge WebAuthn. Bản pending riêng giữ nguyên người/đích/stamp.
         if (ticket.Principal?.FindFirstValue(ClaimTypes.Name) == null)
             ticket = await signIn.Context.AuthenticateAsync(PasskeyPendingScheme);
         var id = ticket.Principal?.FindFirstValue(ClaimTypes.Name);
@@ -140,7 +135,7 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
         Check(await users.ResetAccessFailedCountAsync(user));
         var codes = await NewRecoveryCodesAsync(user);
         Check(await users.UpdateSecurityStampAsync(user));
-        db.Audit?.Add(AuditAction.TwoFactorEnabled, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.TwoFactorEnabled, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyAsync(user, "Đã bật ứng dụng xác thực và xác thực 2 lớp", accountUrl);
@@ -151,7 +146,6 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
         (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10))?.ToArray()
         ?? throw new BusinessException("Không tạo được mã dự phòng. Hãy thử lại.");
 
-    // Hook 6c: tài khoản không mật khẩu dùng app/email/recovery hiện tại, cùng bộ đếm sai.
     public async Task<bool> ReauthenticateAsync(ApplicationUser user, string? password, string? code)
     {
         if (await users.IsLockedOutAsync(user)) throw new BusinessException("Tài khoản đang tạm khóa vì nhập sai nhiều lần. Hãy thử lại sau ít phút hoặc dùng Quên mật khẩu.");
@@ -215,7 +209,7 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
             default: throw new ForbiddenException();
         }
         Check(await users.UpdateSecurityStampAsync(user));
-        var auditAction = change switch // (NK3) Tắt email không có nghĩa là tắt toàn bộ xác thực 2 lớp.
+        var auditAction = change switch
         {
             TwoFactorChange.EnableEmail => AuditAction.TwoFactorEmailEnabled,
             TwoFactorChange.DisableEmail => AuditAction.TwoFactorEmailDisabled,
@@ -237,14 +231,10 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
         $"<p>{WebUtility.HtmlEncode(change)}.</p><p>Nếu không phải bạn, hãy vào <a href=\"{WebUtility.HtmlEncode(accountUrl)}\">Tài khoản — Khóa bảo vệ</a> để khóa tài khoản.</p>");
     private static string CleanCode(string? code) => (code ?? "").Replace(" ", "").Replace("-", "");
 
-    // Chống dùng lại mã app (RFC 6238 §5.2; lỗi thật khi thử: 2 cửa sổ cùng dùng một mã đều vào được).
-    // Identity nhận cùng một mã nhiều lần trong khung ±2 bước (~2,5 phút). Ghi bước 30 giây của mã vừa dùng,
-    // chỉ nhận mã thuộc bước MỚI HƠN. Gọi bên trong giao dịch đã khóa hàng user (LockUserAsync) nên 2 yêu cầu cùng lúc không cùng lọt.
     private async Task<bool> UseAppCodeAsync(ApplicationUser user, string? code)
     {
         var clean = CleanCode(code);
         if (!await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, clean)) return false;
-        // Cùng giờ hệ thống với Identity để hai bên dùng chung khung bước.
         var step = MatchedStep((await users.GetAuthenticatorKeyAsync(user))!, clean, DateTimeOffset.UtcNow);
         if (step == null || long.TryParse(await TokenAsync(user, "AppLastStep"), CultureInfo.InvariantCulture, out var last) && step <= last) return false;
         await SetAsync(user, "AppLastStep", step.Value.ToString(CultureInfo.InvariantCulture));
@@ -283,7 +273,6 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
             && Now < sent.AddMinutes(1)) throw new BusinessException("Vui lòng chờ một phút trước khi gửi lại mã.");
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
         await SetAsync(user, "EmailSentAt", Now.ToString("O"));
-        // SecurityStamp làm khóa HMAC: bản DB chỉ lưu dấu kiểm tra, không lưu mã 6 số.
         await SetAsync(user, "EmailChallenge", $"{Now.Add(EmailLifetime):O}|{EmailHash(user, code)}");
         await tx.CommitAsync();
         await email.SendAsync(user.Email!, $"Mã đăng nhập {Brand.Name}", $"<p>Mã đăng nhập: <b>{code}</b>. Mã hết hạn sau 5 phút, chỉ dùng một lần.</p><p>Nếu không phải bạn, hãy bỏ qua email này.</p>");
@@ -304,12 +293,11 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
         return true;
     }
 
-    // Equivalent của TwoFactor*SignInAsync: recovery cũng tính sai/khóa, Admin luôn bỏ remember.
     public async Task<bool> VerifyLoginAsync(PendingTwoFactor pending, string method, string? code)
     {
         var valid = await VerifyLoginCoreAsync(pending, method, code);
         if (!valid && db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", pending.User.Id,
-            pending.User.Id, AuditResult.Failed); // (NK3) context riêng, sau khi khóa nghiệp vụ đã nhả.
+            pending.User.Id, AuditResult.Failed);
         return valid;
     }
 
@@ -325,12 +313,11 @@ public class TwoFactorService(AppDbContext db, UserManager<ApplicationUser> user
     }
 }
 
-// Kiểm DB trên mọi /Admin request để việc vừa cấp quyền cũng có hiệu lực ngay.
 public sealed class AdminTwoFactorMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, UserManager<ApplicationUser> users)
     {
-        var api = context.Request.Path.StartsWithSegments("/api/v1/admin"); // API quản trị cũng bắt buộc 2 lớp như trang /Admin
+        var api = context.Request.Path.StartsWithSegments("/api/v1/admin");
         if ((api || context.Request.Path.StartsWithSegments("/Admin")) && context.User.Identity?.IsAuthenticated == true)
         {
             var user = await users.GetUserAsync(context.User);

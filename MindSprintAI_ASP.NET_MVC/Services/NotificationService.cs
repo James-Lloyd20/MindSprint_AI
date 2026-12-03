@@ -19,7 +19,6 @@ public class NotificationService(AppDbContext db, TimeProvider clock, ILearnNoti
             || payload.Url.Any(char.IsControl)) throw new BusinessException("Thông báo không hợp lệ.");
     }
 
-    // (14) chỉ thêm vào DbContext; bên nghiệp vụ lưu cùng giao dịch, rồi mới đẩy số chưa đọc.
     public Task AddAsync(string userId, NotificationType type, NotificationPayload payload)
     {
         Validate(payload);

@@ -1,5 +1,3 @@
-// Trang làm bài theo đề tài liệu: đồng hồ, tự lưu bài viết, tải/xóa tệp đính kèm, lưu lần cuối trước khi nộp.
-// Máy chủ vẫn là bên chốt: hết giờ, sai thiết bị, đã nộp thì mọi lần lưu bị từ chối và learn-live.js báo cho học viên.
 (() => {
     const root = document.getElementById('play');
     if (!root || !root.classList.contains('paper-play')) return;
@@ -17,9 +15,6 @@
         return data;
     };
 
-    // Tự lưu: 2 giây sau lần gõ cuối, khi rời ô viết và trước khi nộp. Chỉ gửi khi nội dung đổi.
-    // Mỗi lúc chỉ một lần gửi; nội dung máy chủ đã từ chối (vd. quá dài) không gửi lại cho tới khi học viên sửa
-    // (trên server 16/11 một lỗi lưu đã thành gần 300 lần gửi liên tục).
     let saved = text.value, timer = null, saving = null, rejected = null;
     const save = async () => {
         clearTimeout(timer);
@@ -45,12 +40,10 @@
     text.addEventListener('blur', save);
     window.addEventListener('pagehide', () => {
         if (text.value === saved) return;
-        // keepalive: vẫn gửi được khi trang đang đóng.
         const f = toForm({ text: text.value, __RequestVerificationToken: token });
         fetch(root.dataset.saveUrl, { method: 'POST', body: f, keepalive: true, headers: { 'X-Requested-With': 'fetch' } });
     });
 
-    // Nộp: lưu bài viết trước (chạy trước hộp hỏi chung của site.js); lưu không được thì không nộp, tránh mất đoạn vừa viết.
     const finish = document.getElementById('finish-form');
     finish.addEventListener('submit', async event => {
         if (text.value === saved) return;
@@ -59,7 +52,6 @@
         if (await save()) finish.requestSubmit(event.submitter || undefined);
     }, true);
 
-    // Tệp đính kèm.
     const fileItem = data => {
         const li = document.createElement('li');
         li.dataset.fileId = data.id;
@@ -85,7 +77,7 @@
     });
     list.addEventListener('click', async event => {
         const button = event.target.closest('[data-delete-file]');
-        if (!button) return;   // không hỏi lại: bài còn mở thì tải lại tệp được ngay
+        if (!button) return;
         button.disabled = true;
         try {
             await post(root.dataset.deleteUrl, toForm({ fileId: button.dataset.deleteFile }));
@@ -93,7 +85,6 @@
         } catch (e) { uploadError.textContent = e.message; button.disabled = false; }
     });
 
-    // Đồng hồ chỉ để hiển thị; giờ được cộng thêm đến qua learn-live.js (sự kiện learn:state).
     let deadline = root.dataset.deadline ? new Date(root.dataset.deadline) : null;
     const clock = document.getElementById('countdown');
     root.addEventListener('learn:state', event => {
@@ -104,7 +95,7 @@
     const tick = async () => {
         if (!deadline || root.inert) return;
         const s = Math.floor((deadline - Date.now()) / 1000);
-        if (s <= 0) { await save(); location.reload(); return; }   // máy chủ chốt lượt; tải lại để sang trang xem bài đã nộp
+        if (s <= 0) { await save(); location.reload(); return; }
         const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
         clock.textContent = 'Còn ' + [h, m, sec].map(n => String(n).padStart(2, '0')).join(':');
     };

@@ -6,10 +6,9 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Controllers;
 
-// Pháp lý C9: người dùng tự xóa tài khoản qua link xác nhận gửi email (1 giờ, dùng 1 lần).
 public partial class AccountController
 {
-    [HttpPost, EnableRateLimiting("account-post"), AllowWithoutPolicy] // người không đồng ý chính sách mới vẫn xóa được tài khoản (C2)
+    [HttpPost, EnableRateLimiting("account-post"), AllowWithoutPolicy]
     public async Task<IActionResult> DeleteAccount([FromServices] AccountDeletionService deletion)
     {
         var email = (await users.GetUserAsync(User))?.Email;
@@ -18,7 +17,6 @@ public partial class AccountController
         return View("CheckEmail", $"MindSprint AI đã gửi thư xác nhận tới {email}. Mở thư và bấm link trong vòng 1 giờ để xóa tài khoản.");
     }
 
-    // GET chỉ hiện nút xác nhận: trình quét link trong email không được tự xóa tài khoản.
     [AllowAnonymous, AllowWithoutPolicy, HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> DeleteAccountConfirm(string userId, string code, string nonce, [FromServices] AccountDeletionService deletion)
     {

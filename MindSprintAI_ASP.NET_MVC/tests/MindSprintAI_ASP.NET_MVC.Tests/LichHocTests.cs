@@ -3,7 +3,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Lịch học + chuỗi ngày học chuyển từ MindSprint-AI-D-n (timetable + StudyStatsController).
 [Collection("db")]
 public class LichHocTests
 {
@@ -27,10 +26,8 @@ public class LichHocTests
             (new(null, new TimeOnly(9, 0), new TimeOnly(10, 0), null, null), "Chọn ngày trong tuần."),
             (Slot(DayOfWeek.Monday, 9, 10, null, (StudyTopic)9), "Chủ đề học tập không hợp lệ.") })
             Assert.Equal(message, (await Assert.ThrowsAsync<BusinessException>(() => plan.CreateAsync(u, bad))).Message);
-        // Như nhóm: được chồng giờ; 06:00–23:00 đúng biên vẫn nhận.
         await plan.CreateAsync(u, Slot(DayOfWeek.Monday, 20, 22));
         await plan.CreateAsync(u, Slot(DayOfWeek.Sunday, 6, 23));
-        // Thứ Hai đứng đầu, Chủ nhật cuối tuần như lưới của nhóm.
         Assert.Equal([DayOfWeek.Monday, DayOfWeek.Monday, DayOfWeek.Sunday], (await plan.ListAsync(u)).Select(s => s.DayOfWeek));
     }
 
@@ -59,7 +56,6 @@ public class LichHocTests
         var saturdayNoon = new DateTime(2026, 11, 14, 12, 0, 0);
         Assert.Equal((2, 0), StudyScheduleService.Next(slots, saturdayNoon) is { } a ? (a.Slot.Id, a.DaysAhead) : default);
         Assert.Equal((3, 2), StudyScheduleService.Next(slots, saturdayNoon.AddHours(10)) is { } b ? (b.Slot.Id, b.DaysAhead) : default);
-        // Đang trong giờ học (chưa hết) vẫn là giờ "tiếp theo".
         Assert.Equal(2, StudyScheduleService.Next(slots, saturdayNoon.AddHours(8).AddMinutes(30))!.Value.Slot.Id);
         Assert.Null(StudyScheduleService.Next([], saturdayNoon));
     }
@@ -70,9 +66,8 @@ public class LichHocTests
         var today = new DateOnly(2026, 11, 15);
         var days = new[] { today.AddDays(-10), today.AddDays(-9), today.AddDays(-8), today.AddDays(-2), today.AddDays(-1), today };
         Assert.Equal(new StudyStreak(3, 3, today), StudyStatsService.Streak(days, today));
-        // Người dùng chốt 15/11: hôm nay chưa học thì chuỗi vẫn giữ (tính từ hôm qua); bỏ trọn một ngày thì về 0.
         Assert.Equal(2, StudyStatsService.Streak(days[..^1], today).Current);
-        Assert.Equal(0, StudyStatsService.Streak(days[..^2], today).Current); // hôm qua cũng không học → đứt
+        Assert.Equal(0, StudyStatsService.Streak(days[..^2], today).Current);
         Assert.Equal(0, StudyStatsService.Streak(days[..3], today).Current);
         Assert.Equal(new StudyStreak(0, 0, null), StudyStatsService.Streak([], today));
     }
@@ -90,7 +85,6 @@ public class LichHocTests
         Assert.Equal(new StudyToday(0, 1, 1), await stats.TodayAsync(s.Student));
         Assert.Equal(100, (await stats.TodayAsync(s.Student)).Accuracy);
         Assert.Equal(1, (await stats.StreakAsync(s.Student)).Current);
-        // Người khác không nhận hoạt động của Minh.
         Assert.Equal(0, (await stats.StreakAsync(s.Lecturer)).Current);
     }
 }

@@ -54,7 +54,7 @@ public class SidebarPureTests
         Assert.DoesNotContain("asp-antiforgery=\"false\"", source);
         Assert.Contains("account-identity", source);
         Assert.Contains("@me.Email", source);
-        Assert.Contains("if (rail === 'collapsed')", source); // MindSprint: mặc định mở rộng như giao diện nhóm.
+        Assert.Contains("if (rail === 'collapsed')", source);
         Assert.Single(Regex.Matches(source, "id=\"account-menu\"").Cast<Match>());
     }
 
@@ -84,7 +84,6 @@ public class SidebarPureTests
             Assert.Contains(label, html);
         Assert.Contains("c-report-status c-section-nav", html);
         Assert.Contains("name=\"status\" value=\"open\"", html);
-        // Bộ dựng view không có bảng route đang chạy; kiểm ranh giới route từ nguồn.
         var source = File.ReadAllText(Path.Combine(Tang8PureTests.Root, "Views/Reports/Index.cshtml"));
         Assert.Contains("asp-route-classId=\"@Model.ClassId\"", source);
         Assert.Contains("asp-route-q=\"@Model.Query\"", source);

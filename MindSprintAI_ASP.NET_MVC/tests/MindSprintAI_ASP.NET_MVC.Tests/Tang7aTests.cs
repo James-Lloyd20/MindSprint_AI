@@ -10,7 +10,6 @@ using Xunit;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Đợt 7a: gửi email thật qua SMTP (người dùng yêu cầu 2026-11-07), không gọi máy chủ SMTP thật trong test.
 public class Tang7aTests
 {
     private sealed class Env(string root, string name) : IWebHostEnvironment
@@ -58,7 +57,6 @@ public class Tang7aTests
             Assert.True(sp.GetRequiredService<Channel<OutgoingEmail>>().Reader.TryRead(out var queued));
             Assert.Equal(("hv@truong.edu.vn", "Mã đăng nhập"), (queued!.To, queued.Subject));
             Assert.Single(Directory.GetFiles(Path.Combine(root, "App_Data", "emails")));
-            // Tài khoản thử (tên miền dành riêng) vẫn có bản sao trên máy nhưng không gửi SMTP, tránh thư bị trả lại.
             await sender.SendAsync("gv.lan@test.local", "Đăng nhập mới", "<p>x</p>");
             Assert.False(sp.GetRequiredService<Channel<OutgoingEmail>>().Reader.TryRead(out _));
             Assert.Equal(2, Directory.GetFiles(Path.Combine(root, "App_Data", "emails")).Length);
@@ -83,7 +81,7 @@ public class Tang7aTests
         using var message = SmtpEmailWorker.Build(settings, new("hv@example.test", "Đặt lại mật khẩu " + Brand.Name, "<p>Chào bạn</p>"));
         Assert.Equal(Brand.Name, message.From!.DisplayName); Assert.Equal("he.thong@example.test", message.From.Address);
         Assert.Equal("text/html", Assert.Single(message.AlternateViews).ContentType.MediaType); Assert.Equal(Encoding.UTF8, message.SubjectEncoding);
-        Assert.Matches(@"^<[0-9a-f]{32}@example\.test>$", message.Headers["Message-ID"]); // thiếu thì Gmail trừ điểm thư rác
+        Assert.Matches(@"^<[0-9a-f]{32}@example\.test>$", message.Headers["Message-ID"]);
         settings.FromAddress = "thong.bao@example.test";
         using var other = SmtpEmailWorker.Build(settings, new("hv@example.test", "s", "b"));
         Assert.Equal("thong.bao@example.test", other.From!.Address);

@@ -15,7 +15,6 @@ internal static class ClassroomLock
         return room;
     }
 
-    // (48A, B5c) khóa lớp → bài theo Id → thành viên; không thay đổi lượt/đồng hồ.
     internal static async Task<List<Assignment>> AssignmentsAsync(AppDbContext db, int id)
     {
         var list = new List<Assignment>();

@@ -28,7 +28,6 @@ public static class LogRedaction
         && name != "StatusCode";
 }
 
-// (NK2) Cả thuộc tính đính trực tiếp và object lồng nhau được lọc trước mọi sink.
 public sealed class RedactionEnricher : ILogEventEnricher
 {
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
@@ -67,9 +66,7 @@ public static class SystemLogging
         return log.MinimumLevel.Information().MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-            // Lý do mã chống giả mạo bị từ chối (cookie thiếu / không khớp / khác người dùng) chỉ được ghi ở mức Information.
             .MinimumLevel.Override("Microsoft.AspNetCore.Mvc.ViewFeatures.Filters", LogEventLevel.Information)
-            // (NK1) ExceptionHandler chuyển exception vào event truy cập duy nhất.
             .Filter.ByExcluding(e => e.Properties.TryGetValue("SourceContext", out var source)
                 && source.ToString().Contains("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware"))
             .Enrich.FromLogContext().Enrich.With<RedactionEnricher>()
@@ -77,8 +74,6 @@ public static class SystemLogging
             .WriteTo.File(new CompactJsonFormatter(), Path.Combine(directory, "mindsprint-.log"),
                 rollingInterval: RollingInterval.Day, fileSizeLimitBytes: FileSizeLimit, rollOnFileSizeLimit: true,
                 retainedFileCountLimit: null, retainedFileTimeLimit: TimeSpan.FromDays(RetentionDays),
-                // shared cần named mutex: trên Linux trong dịch vụ systemd không tạo được, file sink báo "locked" rồi bỏ ghi
-                // (Debian 13/11/2026). Linux không khóa file khi đọc nên một tiến trình ghi là đủ; Windows giữ shared để đọc được khi đang ghi.
                 buffered: false, shared: OperatingSystem.IsWindows());
     }
 
@@ -92,7 +87,6 @@ public static class SystemLogging
     }
 }
 
-// (NK1) Chỉ chuyển exception vào sự kiện truy cập; không in thêm một bản ở đây.
 public sealed class RequestExceptionCaptureMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext http, IDiagnosticContext diagnostic)
@@ -107,7 +101,6 @@ public sealed class RequestExceptionCaptureMiddleware(RequestDelegate next)
     }
 }
 
-// (NK1) EF mặc định không ghi giá trị tham số. Raw SQL trong dự án luôn dùng tham số.
 public sealed class SlowSqlInterceptor(ILogger<SlowSqlInterceptor> logger) : DbCommandInterceptor
 {
     private void Completed(DbCommand command, CommandExecutedEventData data)

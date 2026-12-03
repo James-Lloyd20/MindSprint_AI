@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Đưa MindSprint AI lên server Debian đang chạy Rekal (cùng cách: .NET trên máy + systemd + nginx + Cloudflare Tunnel),
-# dùng chung container SQL Server "rekal-sql" nhưng database + tài khoản SQL riêng. Không sửa gì của Rekal.
-#   Cùng thư mục cần có: mindsprint-app.tar.gz, efbundle (tạo: xem docs/TRIEN_KHAI_SERVER.md, phần "Server đã có Rekal").
-#   Chạy: sudo bash setup-mindsprint.sh     — chạy lại được: lần sau chỉ thay bản build + chạy migration mới, giữ App_Data và cấu hình.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Chạy bằng sudo"; exit 1; }
 cd "$(dirname "$(readlink -f "$0")")"
@@ -25,8 +21,6 @@ install -d -m 755 "$APP"
 install -d -m 700 -o mindsprint -g mindsprint "$APP/App_Data"
 install -d -m 750 -o mindsprint -g mindsprint /var/log/mindsprint
 install -d -m 750 -o root -g mindsprint "$CONF"   # web đọc được dp.pfx; các file .env chỉ root đọc
-# Bài làm theo đề: đề Word được đổi sang PDF bằng LibreOffice (không giao diện). Phông Liberation/Carlito/Caladea
-# đo chữ giống Times New Roman/Arial/Calibri/Cambria nên đề Word giữ đúng bố cục.
 if ! command -v soffice >/dev/null 2>&1; then
   apt-get update -qq
   apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea fonts-dejavu-core
@@ -37,7 +31,6 @@ systemctl stop mindsprint 2>/dev/null || true
 find "$APP" -mindepth 1 -maxdepth 1 ! -name App_Data -exec rm -rf {} +
 tar -xzf mindsprint-app.tar.gz -C "$APP" --no-same-owner --exclude=./App_Data
 chown -R root:root "$APP" && chmod 755 "$APP" && chown -R mindsprint:mindsprint "$APP/App_Data"
-# Bản đồ vị trí đăng nhập (GeoIP) của Rekal: chép sang nếu có, thiếu thì app vẫn chạy (chỉ không hiện thành phố của máy lạ).
 if [[ ! -d "$APP/App_Data/geoip" && -d /var/www/rekal/App_Data/geoip ]]; then
   cp -r /var/www/rekal/App_Data/geoip "$APP/App_Data/" && chown -R mindsprint:mindsprint "$APP/App_Data/geoip"
 fi
@@ -66,7 +59,6 @@ echo "== 5/8 Tạo/cập nhật bảng"
 chmod 700 efbundle
 ./efbundle --connection "$(sed -n 's/^ConnectionStrings__Default=//p' $CONF/app-db.env)"
 echo "Số migration đã áp: $(q "SELECT COUNT(*) FROM [$DB].dbo.__EFMigrationsHistory")"
-# Như Rekal: lệnh đọc không phải chờ người đang ghi (bật lúc web đang dừng ở bước 2).
 q "IF (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = '$DB') = 0 ALTER DATABASE [$DB] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;"
 
 echo "== 6/8 Cấu hình (dùng lại Turnstile, email Admin, thông tin pháp lý và Gmail của Rekal — chép trên máy, không in ra)"
@@ -125,7 +117,6 @@ systemctl enable --now mindsprint
 
 echo "== 8/8 nginx ($NGINX_PORT -> $PORT), giống Rekal"
 cat > /etc/nginx/sites-available/mindsprint <<EOF
-# MindSprint AI: Cloudflare Tunnel -> nginx (127.0.0.1:$NGINX_PORT) -> app (127.0.0.1:$PORT)
 map \$http_upgrade \$mindsprint_connection_upgrade {   # SignalR dùng WebSocket
     default upgrade;
     ''      close;
@@ -133,7 +124,6 @@ map \$http_upgrade \$mindsprint_connection_upgrade {   # SignalR dùng WebSocket
 server {
     listen 127.0.0.1:$NGINX_PORT;
     server_name $DOMAIN;
-    # Địa chỉ thật của khách: cloudflared gửi trong CF-Connecting-IP; chỉ tin khi đến từ chính máy này.
     set_real_ip_from 127.0.0.1;
     real_ip_header CF-Connecting-IP;
     client_max_body_size 25m;   # tệp đề/bài làm theo đề tối đa 20 MB (các form khác app tự giới hạn 12 MB)

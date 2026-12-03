@@ -14,7 +14,6 @@
     <label class="form-label" for="new-example">Ví dụ minh họa (không bắt buộc)</label><textarea class="form-control mb-2" name="example" id="new-example" rows="2" maxlength="@FlashcardService.MaxExample"></textarea>
     <button class="btn btn-primary align-self-start">Thêm thẻ</button>
 </form>
-@* "Nhập hàng loạt flashcards" của nhóm: dán nhiều dòng một lúc; có dòng sai thì không thêm gì và trang giữ nguyên đoạn đã dán. *@
 <details class="card card-body mb-3" open="@(ViewData["PasteText"] != null)">
     <summary class="h6 mb-0">Dán nhiều thẻ một lúc</summary>
     <form method="post" asp-action="AddMany" class="mt-3">

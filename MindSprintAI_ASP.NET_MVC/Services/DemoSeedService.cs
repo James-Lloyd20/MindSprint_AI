@@ -5,9 +5,6 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Dữ liệu mẫu cho tài khoản demo (chỉ Development + chính máy, xem AccountDemo.cs): bấm "Dùng thử tài khoản demo" lần đầu là có sẵn
-// một bộ học (thẻ + quiz), một sổ tay có nguồn và ghi chú, công việc và lịch học để trình diễn. Đi qua đúng các service thật
-// nên dữ liệu qua cùng kiểm tra như người dùng tự nhập. Nội dung tự viết, không lấy từ nguồn có bản quyền.
 public sealed class DemoSeedService(AppDbContext db, ExcelImportService excel, NotebookService notebooks, KanbanService kanban, StudyScheduleService schedule)
 {
     public const string SetTitle = "Demo — Sinh học tế bào";

@@ -1,10 +1,3 @@
-// Ôn thẻ khi mất mạng (FR-21/FR-22 của nhóm; người dùng chốt 15/11): đánh giá thẻ chưa gửi được thì lưu tạm trong trình duyệt,
-// có mạng lại thì gửi bù theo đúng thứ tự tới đúng địa chỉ chấm thẻ (máy chủ vẫn kiểm hạn nộp… lúc nhận).
-// - Hàng đợi gắn với tài khoản đang đăng nhập (data-user): đổi tài khoản trên cùng máy không gửi nhầm của người trước.
-// - Nhiều tab: Web Locks cho một tab gửi một lúc.
-// - Máy chủ từ chối một đánh giá (vd. đã quá hạn) → bỏ đánh giá đó và báo; mất mạng / hết phiên đăng nhập → giữ lại, thử sau.
-// shortcut: mất kết nối đúng lúc máy chủ vừa lưu xong (chưa kịp trả lời) thì đánh giá đó có thể được gửi lại một lần nữa;
-//           muốn chặn tuyệt đối thì cần mã yêu cầu riêng cho mỗi lần chấm thẻ ở máy chủ.
 (() => {
     const user = document.currentScript?.dataset.user;
     if (!user) return;
@@ -34,11 +27,11 @@
             for (const [k, v] of Object.entries(item.fields)) form.set(k, v ?? '');
             form.set('__RequestVerificationToken', tok);
             let res;
-            try { res = await fetch(item.url, { method: 'POST', body: form, headers: { Accept: 'application/json' } }); } catch { break; } // vẫn mất mạng
+            try { res = await fetch(item.url, { method: 'POST', body: form, headers: { Accept: 'application/json' } }); } catch { break; }
             const json = res.headers.get('content-type')?.includes('json') ? await res.json().catch(() => null) : null;
-            if (res.status >= 500 || (res.ok && !json)) break; // máy chủ lỗi, hoặc hết phiên (bị đưa về trang đăng nhập): giữ hàng đợi
+            if (res.status >= 500 || (res.ok && !json)) break;
             if (res.ok) { sent++; last = { result: json, fields: item.fields }; }
-            else dropped.push(json?.error || 'Không lưu được đánh giá.'); // 4xx: máy chủ từ chối hẳn (quá hạn, không có quyền…)
+            else dropped.push(json?.error || 'Không lưu được đánh giá.');
             write(read().slice(1));
         }
         return { sent, dropped, last, pending: read().length };

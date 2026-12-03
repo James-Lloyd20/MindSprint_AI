@@ -6,17 +6,11 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Tự cập nhật hồ sơ (UC-AC-02 của QuizEdu; rubric môn Web "xem, cập nhật thông tin cá nhân"). Người dùng chốt 19/11/2026:
-// - Đổi tên hiển thị: kiểm tra như lúc đăng ký (bắt buộc, tối đa 100 ký tự) + mỗi lần đổi cách nhau ít nhất 7 ngày
-//   (tên hiện trong lớp, bảng điểm, xếp hạng: chặn đổi liên tục để giả người khác); có ghi nhật ký.
-// - Đổi mật khẩu: nhập mật khẩu hiện tại; quy tắc (55) đã chốt: đổi xong thì đăng xuất mọi thiết bị khác, máy đang dùng
-//   vẫn đăng nhập (controller cấp lại phiên), gửi email báo.
 public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser> users, IEmailSender email, TimeProvider clock)
 {
     public const int MaxName = 100;
     public static readonly TimeSpan RenameGap = TimeSpan.FromDays(7);
 
-    // null = đổi được ngay.
     public DateTime? NextRenameAt(ApplicationUser user) =>
         user.DisplayNameChangedAt is { } last && last + RenameGap > Now ? last + RenameGap : null;
 
@@ -30,7 +24,6 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
         if (clean == user.DisplayName) throw new BusinessException("Tên mới giống tên đang dùng.");
         var now = Now;
         var since = now - RenameGap;
-        // Kiểm tra 7 ngày và ghi trong cùng một câu lệnh: hai lần bấm cùng lúc không lọt cả hai.
         var changed = await db.Users
             .Where(u => u.Id == userId && (u.DisplayNameChangedAt == null || u.DisplayNameChangedAt <= since))
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, clean).SetProperty(u => u.DisplayNameChangedAt, now));
@@ -54,8 +47,6 @@ public sealed class ProfileService(AppDbContext db, UserManager<ApplicationUser>
         if (user.IsGuest || user.DeletedAt != null) throw new ForbiddenException();
         if (!await users.HasPasswordAsync(user)) throw new BusinessException("Tài khoản chưa có mật khẩu. Hãy dùng mục Đặt mật khẩu.");
         if (current == next) throw new BusinessException("Mật khẩu mới phải khác mật khẩu hiện tại.");
-        // Identity kiểm tra mật khẩu hiện tại + độ mạnh mật khẩu mới, đổi SecurityStamp (thiết bị khác bị đăng xuất);
-        // ProtectedUserStore ghi nhật ký PasswordChanged.
         var result = await users.ChangePasswordAsync(user, current, next);
         if (!result.Succeeded)
             throw new BusinessException(result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))

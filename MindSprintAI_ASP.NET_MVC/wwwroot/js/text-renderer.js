@@ -1,4 +1,3 @@
-// Hiện Markdown + công thức toán (KaTeX) — chép từ MindSprint-AI-D-n frontend/text-renderer.js, chỉ đổi bộ chọn vùng nội dung.
 (function () {
     const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, character =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -12,7 +11,6 @@
 
     function markdown(source, citationTitle = number => 'Nguồn ' + number) {
         const tokens = [];
-        // Protect multiline formulas and code before handling paragraphs or citations.
         const text = String(source ?? '').replace(
             /^(?<fence>`{3,})[^\r\n]*\r?\n[\s\S]*?^\k<fence>[ \t]*(?=\r?$)|`[^`\n]+`|(?<!\\)\$\$[\s\S]+?(?<!\\)\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<![\\$])\$(?![\s$])[^$\n]+?(?<!\\)\$/gm,
             match => {

@@ -23,13 +23,12 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-[Collection("db")] // dùng Harness (DB thật): không chạy song song với test DB.
+[Collection("db")]
 public class Tang7c2PureTests
 {
     [Fact]
     public async Task CookieThatKhongTruyVanMoiRequestVaPhienCuBiXoaSauMotPhut()
     {
-        // Không mở SQL: phát cookie thuần rồi chạy cookie handler/validator đăng ký giống Program.cs.
         using var h = new Harness(); using var i = new TwoFactorIdentity(h);
         await i.Http.SignInAsync(IdentityConstants.ApplicationScheme, Session("legacy"));
         await i.NextAsync(); Assert.True(i.Http.User.Identity!.IsAuthenticated);
@@ -174,7 +173,6 @@ public class Tang7c2Tests
         using var h = new Harness(); using var a = new TwoFactorIdentity(h); using var b = new TwoFactorIdentity(h);
         var user = await a.PrepareAsync(h); var first = await Login(a, user); var second = await Login(b, user);
         var originalPrincipal = a.Http.User;
-        // (T7) auth cookie gốc được giữ nguyên, đổi cookie nhận diện sang máy khác vẫn bị kick theo claim.
         var cookieName = a.Http.RequestServices.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
             .Get(IdentityConstants.ApplicationScheme).Cookie.Name!;
         var authCookie = a.Cookies[cookieName];
@@ -187,10 +185,9 @@ public class Tang7c2Tests
         await a.NextAsync(); await b.NextAsync();
         Assert.False(a.Http.User.Identity!.IsAuthenticated);
         Assert.True(b.Http.User.Identity!.IsAuthenticated); Assert.Equal(second, DeviceSession.Id(b.Http.User));
-        // Cùng auth cookie chép lại, dù qem_device là máy còn sống, vẫn bị từ chối.
-        await a.NextAsync(); // tiêu thụ Set-Cookie xóa của request vừa bị từ chối trước khi chép cookie vào jar.
+        await a.NextAsync();
         a.Cookies[cookieName] = authCookie; await a.NextAsync();
-        Assert.Equal(authCookie, a.Cookies[cookieName]); // xác nhận request này thực sự đã gửi cookie bị thu hồi.
+        Assert.Equal(authCookie, a.Cookies[cookieName]);
         Assert.False(a.Http.User.Identity!.IsAuthenticated);
         Assert.False(await Sessions(h).IsValidAsync(originalPrincipal));
         a.Cookies[LearnDevice.CookieName] = originalDevice; await a.NextAsync();
@@ -211,7 +208,7 @@ public class Tang7c2Tests
         h.Clock.UtcNow = h.Clock.UtcNow.AddSeconds(61); await a.NextAsync();
         Assert.True(a.Http.User.Identity!.IsAuthenticated); Assert.Equal(current, DeviceSession.Id(a.Http.User));
         Assert.Equal(signedAt, a.Http.User.FindFirstValue(TwoFactorService.SignInTimeClaim));
-        await a.NextAsync(); // nhận cookie refresh thật, không chỉ principal trong request.
+        await a.NextAsync();
         Assert.Equal(current, DeviceSession.Id(a.Http.User));
         Assert.True(await h.Db.KnownDevices.AnyAsync(d => d.Id == stranger));
     }
@@ -229,7 +226,7 @@ public class Tang7c2Tests
         Assert.True(a.Http.User.Identity!.IsAuthenticated); Assert.False(b.Http.User.Identity!.IsAuthenticated);
         Assert.False(c.Http.User.Identity!.IsAuthenticated);
         Assert.Equal(stranger, DeviceSession.Id(d.Http.User)); Assert.True(d.Http.User.Identity!.IsAuthenticated);
-        await a.Controller().SignOutOtherDevices(Sessions(h)); // idempotent khi không còn thiết bị khác.
+        await a.Controller().SignOutOtherDevices(Sessions(h));
     }
 
     [Fact]

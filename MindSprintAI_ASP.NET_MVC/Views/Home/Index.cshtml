@@ -5,7 +5,6 @@
     ViewData["OgTitle"] = $"{Brand.Name} · Học mỗi ngày, tiến bộ một chút";
     ViewData["OgImage"] = "~/img/landing/photo-d183.webp";
     ViewData["PageKind"] = "software";
-    // Bố cục theo trang chủ nhóm (docs/giao-dien-nhom/01–03): lời chào · thẻ "Hôm nay học gì?" · tiến độ + việc hôm nay · bộ học · góc học tập.
     string[] weekdays = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
     var today = Model?.Today ?? VnTime.Date(DateTime.UtcNow);
     var next = Model?.Todo.FirstOrDefault();
@@ -31,7 +30,6 @@
             }
             else if (Model.Lecturer)
             {
-                @* 3 lối tắt của trang chủ giảng viên QuizEdu: Tạo bộ học · Tạo lớp · Giao bài (giao bài bắt đầu từ bộ học, nút "…" của mỗi bộ). *@
                 <a class="btn btn-primary" href="@Url.Action("Index", "StudySets")#tao-bo-hoc"><icon name="plus" />Tạo bộ học</a>
                 <a class="btn btn-secondary" href="@Url.Action("Index", "Classrooms")#new-class-name"><icon name="users" />Tạo lớp</a>
                 <a class="btn btn-secondary" asp-controller="StudySets" asp-action="Index"><icon name="send" />Giao bài</a>
@@ -43,7 +41,6 @@
                 <a class="btn btn-secondary" href="@Url.Action("Index", "StudySets")#tao-bo-hoc"><icon name="plus" />Tạo bộ học</a>
             }
         </div>
-        @* Người dùng góp ý 17/11: nhập mã 8 số ngay trên trang chủ, không phải đi tìm trang Tham gia. *@
         <form method="post" asp-controller="Classrooms" asp-action="Join" class="home-join" aria-label="Tham gia lớp hoặc bài bằng mã">
             <label class="form-label" for="home-join-code"><icon name="ticket" />Có mã 8 số của lớp hoặc bài?</label>
             <div class="home-join-row">
@@ -57,7 +54,6 @@
     {
         <div class="home-row">
             <section class="home-panel" aria-labelledby="home-progress-title">
-                @* Như nhóm: Chuỗi học · Thẻ đã ôn · Độ chính xác (của hôm nay), tính từ hoạt động thật (StudyStatsService). *@
                 <div class="home-panel-head"><h2 id="home-progress-title">Tiến độ hôm nay</h2><a asp-controller="Schedule" asp-action="Index">Lịch học</a></div>
                 <div class="home-progress">
                     <div class="home-ring" id="home-goal-ring" style="--p: @Model.GoalPercent" role="img" aria-label="Hoàn thành @Model.GoalPercent% mục tiêu hôm nay"><strong id="home-goal-value">@Model.GoalPercent%</strong><span>Hoàn thành</span></div>
@@ -68,8 +64,6 @@
                     </dl>
                 </div>
             </section>
-            @* "Mục tiêu hôm nay" của nhóm (3 ô tích, "x/3 xong", Bắt đầu ngay). Khác nhóm: ô tự tích khi đã có hoạt động thật hôm nay;
-               vẫn tích tay được (lưu theo ngày ở trình duyệt này, js/home.js). *@
             <section class="home-panel" aria-labelledby="home-today-title" id="home-goals" data-day="@Model.Today.ToString("yyyy-MM-dd")">
                 <div class="home-panel-head"><h2 id="home-today-title">Mục tiêu hôm nay</h2><span id="home-goals-count">@Model.GoalsDone/3 xong</span></div>
                 <div class="home-goals">
@@ -102,7 +96,6 @@
                     </div>
                 }
             </section>
-            @* "Cần xem" của QuizEdu: từng lớp có việc chờ, bấm vào là tới lớp đó; ghi rõ loại việc (ReviewWork.Describe). *@
             <section class="home-section" aria-labelledby="home-review-title">
                 <div class="home-section-head"><h2 id="home-review-title">Cần xem <span class="badge bg-secondary">@Model.Teaching.Review.Sum(c => c.Count)</span></h2></div>
                 @if (Model.Teaching.Review.Count == 0) { <p class="home-empty">Bạn đã xem hết các việc đang chờ.</p> }
@@ -170,10 +163,8 @@
     </section>
 </div>
 
-
 @if (Model != null)
 {
-    @* Màn ăn mừng mốc chuỗi ngày học của nhóm (streak-milestone-modal): mỗi mốc chỉ hiện một lần trên trình duyệt này. *@
     <dialog class="streak-dialog" id="streak-dialog" data-streak="@Model.Streak.Current" aria-labelledby="streak-title">
         <span class="streak-badge" aria-hidden="true"><icon name="trophy" /></span>
         <h2 id="streak-title">Chuỗi <span data-streak-days>@Model.Streak.Current</span> ngày học!</h2>

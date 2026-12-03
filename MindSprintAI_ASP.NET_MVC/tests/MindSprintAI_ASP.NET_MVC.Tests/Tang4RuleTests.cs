@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Thuần nghiệp vụ: không khởi tạo fixture SQL.
 public class Tang4RuleTests
 {
     [Fact]
@@ -71,7 +70,6 @@ public class Tang4RuleTests
     [Fact]
     public void ChiCauDangSaiMoiDuocLamLai()
     {
-        // (22B) câu đã đúng không bị bắt/cho làm lại; chỉ câu có lần trả lời gần nhất sai.
         var a = Build(2, 100);
         a.Participant.Assignment.Mode = AssignmentMode.Practice;
         a.Status = AttemptStatus.InProgress;
@@ -86,7 +84,6 @@ public class Tang4RuleTests
     [Fact]
     public void KhaoSatTuyChonBoTrongKhongChanNopVaKhongGanNhan()
     {
-        // (6, B5b) chỉ khảo sát bắt buộc mới chặn nộp/gắn nhãn; khảo sát tùy chọn bỏ trống là hợp lệ.
         var a = Build(0);
         var optional = Add(a, QuestionType.SurveyText);
         var required = Add(a, QuestionType.SurveySingle, required: true);

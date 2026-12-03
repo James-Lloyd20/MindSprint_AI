@@ -1,5 +1,3 @@
-// Bảng điểm trên điện thoại: mỗi học viên chỉ hiện tên, trạng thái, điểm; bấm "Xem chi tiết" để mở phần còn lại.
-// Không có JavaScript thì bảng hiện đủ như cũ. Dòng đang mở được giữ lại khi bảng tự cập nhật trực tiếp.
 (() => {
     'use strict';
     const root = document.getElementById('assignment-live');
@@ -15,7 +13,6 @@
             button.hidden = false;
             button.setAttribute('aria-expanded', String(isOpen));
             const label = isOpen ? 'Thu gọn' : 'Xem chi tiết';
-            // Chỉ ghi khi khác: đổi chữ tạo thay đổi cây DOM, sẽ gọi lại sync qua MutationObserver.
             if (button.textContent !== label) button.textContent = label;
         });
     }

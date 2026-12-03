@@ -112,7 +112,7 @@ public class TrashService(AppDbContext db, ClassroomService classrooms, TimeProv
                     usedQuiz || quiz.DeletedAt == null && quiz.StudySet.ArchivedAt != null);
                 var quizTarget = await RestoreParentAsync(quiz.StudySet, userId, usedQuiz, restoreMode, targetStudySetId);
                 if (quizTarget != null) { quiz.StudySet = quizTarget; quiz.StudySetId = quizTarget.Id; }
-                quiz.DeletedAt = null; quiz.ArchivedAt = null; // Giữ nguyên Nháp/Sẵn sàng giao.
+                quiz.DeletedAt = null; quiz.ArchivedAt = null;
                 break;
             case TrashKind.Flashcard:
                 var card = await db.Flashcards.Include(c => c.StudySet).SingleOrDefaultAsync(c => c.Id == id) ?? throw new ForbiddenException();
@@ -134,7 +134,6 @@ public class TrashService(AppDbContext db, ClassroomService classrooms, TimeProv
                 break;
             default: throw new BusinessException("Loại dữ liệu thùng rác không hợp lệ.");
         }
-        // (NK3) Chỉ các loại thuộc danh sách NK3; không ghi nội dung dữ liệu khôi phục.
         var action = kind switch { TrashKind.StudySet => AuditAction.StudySetRestored, TrashKind.Quiz => AuditAction.QuizRestored,
             TrashKind.Flashcard => AuditAction.FlashcardRestored, _ => (AuditAction?)null };
         if (action != null) db.Audit?.Add(action.Value, kind.ToString(), id, userId);
@@ -145,7 +144,6 @@ public class TrashService(AppDbContext db, ClassroomService classrooms, TimeProv
     private async Task RestoreSetAsync(StudySet set)
     {
         CheckRestore(set.DeletedAt ?? set.ArchivedAt, set.ArchivedAt != null || set.EverAssignedAt != null || await UsedSet(set.Id).AnyAsync());
-        // Xóa bộ chỉ ẩn cha: mọi mục còn trong bộ trở lại; mục đã xóa riêng giữ nguyên DeletedAt.
         set.DeletedAt = null; set.ArchivedAt = null;
     }
 
@@ -173,7 +171,7 @@ public class TrashService(AppDbContext db, ClassroomService classrooms, TimeProv
         const string suffix = " (khôi phục)";
         var created = new StudySet { OwnerId = userId, Title = parent.Title[..Math.Min(parent.Title.Length, 200 - suffix.Length)] + suffix, CreatedAt = Now };
         db.StudySets.Add(created);
-        await db.SaveChangesAsync(); // Cần Id trước khi chuyển mục; cùng giao dịch với khôi phục.
+        await db.SaveChangesAsync();
         return created;
     }
 
@@ -199,7 +197,7 @@ public class TrashService(AppDbContext db, ClassroomService classrooms, TimeProv
         if (!await CanDeleteReportAsync(id, userId))
             throw new BusinessException("Chỉ xóa báo cáo khi bài giao đã kết thúc và không còn lượt đang làm.");
         a.ReportDeletedAt ??= Now;
-        db.Audit?.Add(AuditAction.ReportDeleted, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ReportDeleted, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }

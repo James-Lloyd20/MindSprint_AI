@@ -4,7 +4,6 @@ public enum InvitationKind { Assistant = 1, Transfer = 2 }
 public enum InvitationStatus { Pending = 1, Accepted = 2, Declined = 3, Revoked = 4, Expired = 5 }
 public enum ReminderKind { Due = 1, ClassApproval = 2, ParticipantApproval = 3, Retake = 4, Invitation = 5, Transfer = 6, SrsDue = 7 }
 
-// (L3, L6) sổ lời mời giữ email gốc và hạn gốc, kể cả trước khi có tài khoản.
 public class Invitation
 {
     public long Id { get; set; }
@@ -37,7 +36,6 @@ public class Reminder
     public DateTime? EmailedAt { get; set; }
 }
 
-// (N4) khóa duy nhất theo ngày Việt Nam, cả khi hai worker chạy đồng thời.
 public class ReminderDigest
 {
     public long Id { get; set; }
@@ -55,7 +53,6 @@ public class KnownDevice
     public string Label { get; set; } = "";
     public DateTime FirstSeenAt { get; set; }
     public DateTime LastSeenAt { get; set; }
-    // (T5) chỉ ghi đè lần đăng nhập cuối, không giữ lịch sử IP.
     public string? LastSignInIp { get; set; }
     public string? LastLocation { get; set; }
 }

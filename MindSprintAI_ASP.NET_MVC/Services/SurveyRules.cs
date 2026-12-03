@@ -24,7 +24,6 @@ public static class SurveyRules
         .Select(q => q.DisplayOrder + 1).ToList();
 }
 
-// (56, 57) kiểm tra phản hồi nhưng không gán đúng/sai hoặc thưởng điểm.
 public class SurveyGrader : IQuestionGrader
 {
     public IReadOnlyCollection<QuestionType> Types { get; } = [QuestionType.SurveySingle, QuestionType.SurveyMultiple, QuestionType.SurveyText];

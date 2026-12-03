@@ -1,6 +1,5 @@
 namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 
-// (46A) chỉ nhận dạng bằng bí mật ngẫu nhiên trên trình duyệt, không IP/vân tay.
 public class Guest
 {
     public int Id { get; set; }

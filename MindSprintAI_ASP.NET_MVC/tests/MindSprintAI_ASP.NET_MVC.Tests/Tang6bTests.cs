@@ -23,7 +23,7 @@ using MindSprintAI_ASP.NET_MVC.Controllers;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-[Collection("db")] // dùng Harness (DB thật): không chạy song song với test DB.
+[Collection("db")]
 public class Tang6bPureTests
 {
     [Fact]
@@ -51,7 +51,7 @@ public class Tang6bPureTests
         Assert.Equal("Laptop", PasskeyService.ValidateName(" Laptop "));
         Assert.Equal(new string('a', 50), PasskeyService.ValidateName(new string('a', 50)));
         Assert.Throws<BusinessException>(() => PasskeyService.ValidateName(new string('a', 51)));
-        Assert.Equal("<script>", PasskeyService.ValidateName("<script>")); // Razor chịu trách nhiệm encode.
+        Assert.Equal("<script>", PasskeyService.ValidateName("<script>"));
     }
 
     private static void FormMatches(string html, string action)
@@ -88,7 +88,6 @@ public class Tang6bPureTests
     [Fact]
     public void BangPasskeyVaModelKhopSnapshot()
     {
-        // MindSprint gộp migration Tang6b vào KhoiTao: kiểm bảng passkey có trên model và model khớp snapshot.
         using var db = DatabaseFixture.NewContext();
         Assert.Contains(db.Model.GetEntityTypes(), t => t.GetTableName() == "AspNetUserPasskeys");
         Assert.False(db.Database.HasPendingModelChanges());
@@ -104,7 +103,7 @@ public class Tang6bPureTests
         Assert.Equal(1, fake.Assertions); Assert.False(i.Http.User.Identity?.IsAuthenticated == true);
         await i.NextAsync();
         Assert.False((await i.Passkeys.LoginAsync("{}", false, false)).Outcome.Succeeded);
-        Assert.Equal(1, fake.Assertions); // Cookie đã bị Identity dùng/xóa.
+        Assert.Equal(1, fake.Assertions);
         await i.Passkeys.RequestOptionsAsync(false); await i.NextAsync();
         h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(6); await i.NextAsync();
         Assert.False((await i.Passkeys.LoginAsync("{}", false, false)).Outcome.Succeeded);
@@ -134,7 +133,6 @@ public class Tang6bPureTests
     }
 }
 
-// Chỉ thay WebAuthn crypto/thiết bị; cookie, UserManager/EF, service và CompleteAsync vẫn là thật.
 internal sealed class TestPasskeyHandler : IPasskeyHandler<ApplicationUser>
 {
     public Func<UserManager<ApplicationUser>> Users { get; set; } = null!;
@@ -207,7 +205,6 @@ public class Tang6bTests
         await Assert.ThrowsAsync<BusinessException>(() => i.Passkeys.RenameAsync(user.Id, id, " "));
         for (var n = 1; n < 10; n++) await Add(i, fake, user, "Máy " + n);
         await Assert.ThrowsAsync<BusinessException>(() => i.Passkeys.CreationOptionsAsync(user.Id));
-        // Kể cả tự gửi register để bỏ qua nút/options vẫn bị kiểm giới hạn dưới khóa hàng user.
         await i.SignIn.MakePasskeyCreationOptionsAsync(new() { Id = user.Id, Name = user.UserName!, DisplayName = user.DisplayName }); await i.NextAsync();
         fake.Key = TestPasskeyHandler.NewKey();
         await Assert.ThrowsAsync<BusinessException>(() => i.Passkeys.RegisterAsync(user.Id, "Máy 11", "{}", AccountUrl));
@@ -385,7 +382,7 @@ public class Tang6bTests
         Assert.True((await i.Login.LoginAsync(user.Email!, "Valid123!", false, null, null)).RequiresTwoFactor); await i.NextAsync();
         Assert.Equal(PasskeyService.Invalid, (await Login(i, otherId, true)).Outcome.Error);
         Assert.False(i.Http.User.Identity?.IsAuthenticated == true);
-        Assert.True((await Login(i, id, true)).Outcome.Succeeded); // Thử lại bằng đúng người pending.
+        Assert.True((await Login(i, id, true)).Outcome.Succeeded);
     }
 
     [Fact]
@@ -411,7 +408,6 @@ public class Tang6bTests
         var user = await i.PrepareAsync(h); var id = await Add(i, fake, user);
         fake.AfterAssertion = async () =>
         {
-            // Yêu cầu khác đã ghi bộ đếm trong lúc handler yêu cầu này giữ bản cũ trong EF.
             await using var concurrent = DatabaseFixture.NewContext();
             var key = await concurrent.UserPasskeys.SingleAsync(p => p.UserId == user.Id);
             key.Data.SignCount = 1; await concurrent.SaveChangesAsync();

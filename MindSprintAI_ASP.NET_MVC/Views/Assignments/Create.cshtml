@@ -17,7 +17,6 @@ else
           data-practice-preset="@System.Text.Json.JsonSerializer.Serialize(Model.PracticePreset)"
           data-test-preset="@System.Text.Json.JsonSerializer.Serialize(Model.TestPreset)">
         <input type="hidden" name="ClassroomId" value="@f.ClassroomId" />
-        @* Thứ tự theo việc GV làm: chọn bài → đặt giờ → cài đặt thêm (thu gọn). Trước đây khối giám sát máy nằm đầu trang. *@
         <div class="col-12"><h2 class="h5 mb-0">1. Giao bài gì</h2></div>
         <div class="col-sm-6">
             <label class="form-label" for="Mode">Chế độ</label>
@@ -132,7 +131,6 @@ else
             <div class="col-12"><partial name="_MasterySettings" model="@(new MasterySettings(f.MasteryThreshold, f.AnswersPerQuestion, f.ScoreRetries))" /></div>
             <div class="col-12"><partial name="_StrangerPolicy" model="f.StrangerPolicy" /></div>
             <div class="col-12" id="flashcard-mode-field"><partial name="_FlashcardMode" model="f.FlashcardMode" />
-                @* Người dùng chốt 15/11: mặc định giữ "lưu xong mới chuyển thẻ"; GV tự quyết cho ôn tiếp khi mất mạng. *@
                 <div class="form-check mt-2">
                     <input class="form-check-input" type="checkbox" id="AllowOfflineCards" name="AllowOfflineCards" value="true" checked="@f.AllowOfflineCards" />
                     <input type="hidden" name="AllowOfflineCards" value="false" />

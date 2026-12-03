@@ -9,16 +9,12 @@ public record WeakArea(WeakKind Kind, string Topic, int Wrong, int Total, int? S
 {
     public int Accuracy => Total == 0 ? 0 : (Total - Wrong) * 100 / Total;
     public string Reason => $"{Wrong}/{Total} lần sai · {Accuracy}% chính xác";
-    // "Gợi ý" theo loại chủ đề như BuildSuggestedAction của nhóm (nhóm chia theo danh mục; ở đây chủ đề là bộ thẻ hoặc bài quiz).
     public string Suggestion => Kind == WeakKind.Cards
         ? "Gợi ý: ôn lại các thẻ đang \"Chưa nhớ\" của bộ này mỗi ngày, rồi tự kiểm tra lại bằng quiz."
         : "Gợi ý: xem lại các câu sai kèm giải thích, hỏi Sổ tay AI phần còn chưa rõ rồi làm lại bài.";
 }
 public record WeakAreaPage(IReadOnlyList<WeakArea> Areas, int CheckedTopics);
 
-// Điểm yếu (MindSprint-AI-D-n WeakAreaService): giữ quy tắc nhóm — một chủ đề là điểm yếu khi có ≥ 3 lần thử và chính xác < 70%;
-// yếu nhất (chính xác thấp, sai nhiều) lên trước. Khác nhóm: tính ngay từ dữ liệu thật mỗi lần mở trang (không cần bảng + nút
-// "Phân tích lại"), chủ đề = bộ thẻ đã ôn (FlashcardReview) và bài quiz đã làm (câu trả lời lần đầu, bỏ câu hết giờ "{}").
 public sealed class WeakAreaService(AppDbContext db)
 {
     public const int MinAttempts = 3;
@@ -38,8 +34,6 @@ public sealed class WeakAreaService(AppDbContext db)
         return new(Pick(all), all.Count);
     }
 
-    // "Tạo thẻ ôn tập từ điểm yếu" (nút của nhóm, bản nhóm chỉ mở Sổ tay AI nhờ AI tạo): ở đây lấy đúng các thẻ đang "Chưa nhớ"
-    // và các câu quiz trả lời sai lần đầu của chính người dùng → một bộ học mới (ôn lặp lại ngắt quãng). Không cần AI, không bịa nội dung.
     public const int MaxReviewCards = 100;
     public async Task<StudySet> CreateReviewSetAsync(string userId, StudyLibraryService library, TimeProvider clock)
     {
@@ -54,7 +48,7 @@ public sealed class WeakAreaService(AppDbContext db)
             var q = QuestionSnapshot.FromJson(json);
             var answer = string.Join("; ", q.Options.Where(o => o.IsCorrect).Select(o => o.Text).Concat(q.Blanks.Select(b => string.Join(" / ", b.Answers))));
             if (string.IsNullOrWhiteSpace(answer)) continue;
-            items.Add((q.Prompt, answer, string.IsNullOrWhiteSpace(q.Explanation) ? null : q.Explanation)); // giải thích → ô Ví dụ của thẻ
+            items.Add((q.Prompt, answer, string.IsNullOrWhiteSpace(q.Explanation) ? null : q.Explanation));
         }
         items = items.Where(i => !string.IsNullOrWhiteSpace(i.Front)).DistinctBy(i => i.Front.Trim()).Take(MaxReviewCards).ToList();
         if (items.Count == 0) throw new BusinessException("Chưa có thẻ nào đang \"Chưa nhớ\" hay câu nào trả lời sai để tạo bộ ôn tập.");
@@ -68,8 +62,6 @@ public sealed class WeakAreaService(AppDbContext db)
         return set;
     }
 
-    // Chỉ câu học viên đã được biết đúng/sai — cùng quy tắc trang làm bài (AttemptService): Luyện tập thì câu đã trả lời;
-    // Kiểm tra thì chỉ khi giảng viên đã công bố đáp án và không còn lượt nào đang làm (không lộ đáp án bài chưa công bố).
     private IQueryable<AnswerSubmission> RevealedFirstAnswers(string userId) => db.AnswerSubmissions.Where(a => a.IsFirstAnswer && a.PayloadJson != "{}"
         && a.IsCorrect != null && a.AttemptQuestion.Attempt.Participant.UserId == userId
         && (a.AttemptQuestion.Attempt.Participant.Assignment.Mode == AssignmentMode.Practice

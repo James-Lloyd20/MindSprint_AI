@@ -20,7 +20,6 @@ using Xunit;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Pháp lý đợt 1 (docs/PHAP_LY_VAN_BAN.md): trang Chính sách/Điều khoản, ô đồng ý, thông báo AI, xóa tài khoản, dọn dữ liệu.
 public class PhapLyPureTests
 {
     private static string Html(string s) => WebUtility.HtmlDecode(s);
@@ -52,13 +51,12 @@ public class PhapLyPureTests
         Assert.True(LegalPolicy.NeedsAcceptance(User(null)));
         Assert.True(LegalPolicy.NeedsAcceptance(User((LegalPolicy.CurrentVersion - 1).ToString())));
         Assert.False(LegalPolicy.NeedsAcceptance(User(LegalPolicy.CurrentVersion.ToString())));
-        Assert.False(LegalPolicy.NeedsAcceptance(new ClaimsPrincipal(new ClaimsIdentity()))); // chưa đăng nhập
+        Assert.False(LegalPolicy.NeedsAcceptance(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     [Fact]
     public void CacTrangKhongCanDongYVanMoDuoc()
     {
-        // Chỉ các trang này được mở khi chưa đồng ý: đọc chính sách/trợ giúp, đồng ý, đăng xuất, xóa tài khoản (không đồng ý bản mới), trang lỗi.
         var open = typeof(LearnController).Assembly.GetTypes().Where(t => typeof(Controller).IsAssignableFrom(t))
             .SelectMany(t => t.GetMethods().Where(m => m.IsDefined(typeof(AllowWithoutPolicyAttribute))).Select(m => t.Name.Replace("Controller", "") + "/" + m.Name))
             .Distinct().OrderBy(x => x).ToArray();
@@ -129,7 +127,7 @@ public class PhapLyPureTests
         Assert.Contains("id=\"gemini-notice\"", account);
         Assert.Contains("Tôi đã hiểu và đồng ý", account);
         Assert.Contains("Bạn đang là giảng viên của 2 lớp", account); Assert.Contains("Không khôi phục được.", account);
-        Assert.DoesNotContain("Gửi thư xác nhận xóa tài khoản", account); // bị chặn thì không có form gửi thư
+        Assert.DoesNotContain("Gửi thư xác nhận xóa tài khoản", account);
         var free = Html(await Tang4ViewTests.Render("Account", "Index", new ApplicationUser(), new() { ["GeminiNoticeAccepted"] = null }));
         Assert.Contains("Gửi thư xác nhận xóa tài khoản", free); Assert.DoesNotContain("id=\"gemini-notice\"", free);
         Assert.Contains("Google Gemini ở nước ngoài. Đừng đưa thông tin riêng tư",
@@ -144,7 +142,6 @@ public class PhapLyTests
 {
     private static readonly IDataProtectionProvider Protection = new EphemeralDataProtectionProvider();
     private const string Key = "AIzaSyD-phaply-test-key-0123456789abcd";
-    // UseAsync là internal: chỉ AiAssistantService gọi; test gọi qua reflection.
     private static Task<string> Use(UserApiKeyService keys, string user) => (Task<string>)typeof(UserApiKeyService)
         .GetMethod("UseAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(keys, [user])!;
 
@@ -179,7 +176,6 @@ public class PhapLyTests
         var page = Context("GET", "text/html");
         await filter.OnAuthorizationAsync(page);
         Assert.Equal("AcceptPolicy", Assert.IsType<RedirectToActionResult>(page.Result).ActionName);
-        // Việc đang làm dở (gửi câu trả lời, nộp bài) không bị cắt ngang: chỉ chặn lúc mở trang.
         var ajax = Context("POST", "application/json");
         await filter.OnAuthorizationAsync(ajax);
         Assert.Null(ajax.Result);
@@ -187,7 +183,6 @@ public class PhapLyTests
         await filter.OnAuthorizationAsync(allowed);
         Assert.Null(allowed.Result);
 
-        // Vừa đồng ý: claim còn cũ nhưng DB đã ghi nên cổng mở ngay.
         await h.Db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PolicyVersion, LegalPolicy.CurrentVersion));
         var after = Context("GET", "text/html");
         await filter.OnAuthorizationAsync(after);
@@ -217,7 +212,6 @@ public class PhapLyTests
         Assert.True(await keys.NoticeAcceptedAsync(user));
         Assert.Equal(Key, await Use(keys, user));
 
-        // Key lưu trước khi có thông báo.
         await h.Db.UserApiKeys.Where(k => k.UserId == user).ExecuteUpdateAsync(s => s.SetProperty(k => k.AiNoticeAcceptedAt, (DateTime?)null));
         h.Db.ChangeTracker.Clear();
         Assert.False(await keys.NoticeAcceptedAsync(user));
@@ -254,7 +248,6 @@ public class PhapLyTests
         using var h = new Harness();
         using var i = new TwoFactorIdentity(h);
         var s = await h.ScenarioAsync();
-        // Lớp được chuyển cho giảng viên khác nhưng bài giao vẫn dùng bộ học của người cũ.
         var other = await h.UserAsync("GV mới");
         await h.Db.ClassMembers.Where(m => m.ClassroomId == s.Room.Id && m.UserId == s.Lecturer)
             .ExecuteUpdateAsync(x => x.SetProperty(m => m.UserId, other));
@@ -284,7 +277,7 @@ public class PhapLyTests
         Assert.Contains("trong vòng 1 giờ", i.Email.Messages.Last());
         Assert.Equal(email, await Deletion(h, i).CheckLinkAsync(userId, token, nonce));
         Assert.Null(await Deletion(h, i).CheckLinkAsync(userId, token, "khac"));
-        var other = await h.UserAsync("NguoiKhac"); // không bị chặn, để ca này thật sự kiểm token
+        var other = await h.UserAsync("NguoiKhac");
         Assert.Null(await Deletion(h, i).BlockReasonAsync(other));
         Assert.Equal(AccountDeletionService.InvalidLink,
             (await Assert.ThrowsAsync<BusinessException>(() => Deletion(h, i).ConfirmAsync(other, token, nonce))).Message);
@@ -301,10 +294,9 @@ public class PhapLyTests
         Assert.False(await h.Db.Notifications.AnyAsync(k => k.UserId == s.Student));
         Assert.False(await h.Db.UserTokens.AnyAsync(k => k.UserId == s.Student));
         Assert.NotNull((await h.Db.StudySets.SingleAsync(x => x.Id == set.Id)).DeletedAt);
-        Assert.True(await h.Db.Attempts.AnyAsync(a => a.Id == attempt.Id)); // điểm vẫn còn trong bảng điểm
+        Assert.True(await h.Db.Attempts.AnyAsync(a => a.Id == attempt.Id));
         Assert.Equal("Người dùng tự xóa tài khoản", (await h.Db.AccountLocks.SingleAsync(l => l.UserId == s.Student)).Reason);
 
-        // Link dùng lại bị từ chối; email cũ đăng ký lại được tài khoản mới.
         var reuse = await Assert.ThrowsAsync<BusinessException>(() => Deletion(h, i).ConfirmAsync(userId, token, nonce));
         Assert.Equal(AccountDeletionService.InvalidLink, reuse.Message);
         Assert.Null(await i.Users.FindByEmailAsync(email!));
@@ -333,7 +325,7 @@ public class PhapLyTests
         var target = await h.UserAsync("NguoiYeuCau");
         var deletion = Deletion(h, i);
         await Assert.ThrowsAsync<BusinessException>(() => deletion.DeleteByAdminAsync(target, " ", admin));
-        await Assert.ThrowsAsync<ForbiddenException>(() => deletion.DeleteByAdminAsync(admin, "x", target)); // không phải quản trị viên
+        await Assert.ThrowsAsync<ForbiddenException>(() => deletion.DeleteByAdminAsync(admin, "x", target));
         await deletion.DeleteByAdminAsync(target, "Email yêu cầu ngày 12/11", admin);
         var row = await h.Db.AccountLocks.AsNoTracking().SingleAsync(l => l.UserId == target);
         Assert.Equal("Quản trị viên xóa tài khoản theo yêu cầu: Email yêu cầu ngày 12/11", row.Reason);
@@ -354,7 +346,7 @@ public class PhapLyTests
             .ExecuteUpdateAsync(x => x.SetProperty(u => u.CreatedAt, now.AddDays(-8)));
         await h.Db.Users.Where(u => u.Id == confirmed).ExecuteUpdateAsync(x => x.SetProperty(u => u.EmailConfirmed, true));
         await h.Library.CreateStudySetAsync("Có dữ liệu", withData);
-        var roleTouched = await h.UserAsync("Từng được cấp quyền"); // khóa ngoại Restrict không được làm hỏng cả lần dọn
+        var roleTouched = await h.UserAsync("Từng được cấp quyền");
         await h.Db.Users.Where(u => u.Id == roleTouched).ExecuteUpdateAsync(x => x.SetProperty(u => u.CreatedAt, now.AddDays(-8)));
         h.Db.AdminRoleChanges.Add(new() { AdminId = confirmed, TargetUserId = roleTouched, Granted = true, Reason = "thử", At = now });
         var active = await h.UserAsync("Có máy");
@@ -381,10 +373,10 @@ public class PhapLyTests
             .ExecuteUpdateAsync(x => x.SetProperty(a => a.StrangerPolicy, StrangerPolicy.Allow));
         var guests = new GuestService(h.Db, h.Clock, h.Notifier);
         var token = GuestService.NewToken();
-        Assert.True(await guests.NeedsConsentAsync(s.Assignment.Id, token)); // khách mới
+        Assert.True(await guests.NeedsConsentAsync(s.Assignment.Id, token));
         var guest = await guests.JoinAsync(s.Assignment.Id, "Hoa", token);
-        Assert.False(await guests.NeedsConsentAsync(s.Assignment.Id, token)); // quay lại đúng bài cũ
-        Assert.True(await guests.NeedsConsentAsync(second.Id, token));       // bài mới: giảng viên của bài này phải được đồng ý riêng
+        Assert.False(await guests.NeedsConsentAsync(s.Assignment.Id, token));
+        Assert.True(await guests.NeedsConsentAsync(second.Id, token));
         h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(5);
         await guests.JoinAsync(second.Id, null, token);
         h.Db.ChangeTracker.Clear();
@@ -399,7 +391,7 @@ public class PhapLyTests
         var user = new ApplicationUser { UserName = Guid.NewGuid() + "@test.vn", DisplayName = "Chờ xác minh" };
         user.Email = user.UserName;
         Assert.True((await i.Users.CreateAsync(user)).Succeeded);
-        Assert.Null(user.PolicyVersion); // gõ form Đăng ký chưa tính là chủ email đồng ý
+        Assert.Null(user.PolicyVersion);
         var token = await i.Users.GenerateEmailConfirmationTokenAsync(user);
         await SecurityRound1Fixtures.Emails(h, i.Users, i.Email).SetPasswordAsync(user.Id, token, "Strong123!x");
         using var fresh = DatabaseFixture.NewContext();
@@ -414,7 +406,6 @@ public class PhapLyTests
         using var i = new TwoFactorIdentity(h);
         var s = await h.ScenarioAsync();
         await h.Db.Assignments.Where(a => a.Id == s.Assignment.Id).ExecuteUpdateAsync(x => x.SetProperty(a => a.StrangerPolicy, StrangerPolicy.Allow));
-        // Khách đã gộp vào tài khoản học viên (bài Kiểm tra giữ cả dòng khách).
         var guest = await new GuestService(h.Db, h.Clock, h.Notifier).JoinAsync(s.Assignment.Id, "Tên thật của Minh", GuestService.NewToken());
         await h.Db.Guests.Where(g => g.Id == guest.Id).ExecuteUpdateAsync(x => x.SetProperty(g => g.MergedIntoUserId, s.Student));
         var student = await h.Db.Users.AsNoTracking().SingleAsync(u => u.Id == s.Student);

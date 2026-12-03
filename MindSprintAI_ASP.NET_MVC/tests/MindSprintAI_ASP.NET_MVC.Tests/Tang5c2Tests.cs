@@ -171,7 +171,6 @@ public class Tang5c2Tests
     {
         using var h = new Harness(); var s = await h.ScenarioAsync();
         var at = await h.Attempts.StartAsync(s.Assignment.Id, s.Student);
-        // Thông báo "bài mới" lúc giao (03/12) không thuộc ca này: đánh dấu đã đọc để đếm đúng thông báo cộng giờ.
         await h.Db.Notifications.Where(n => n.UserId == s.Student).ExecuteUpdateAsync(u => u.SetProperty(n => n.ReadAt, h.Clock.UtcNow));
         var recorder = new AdjustmentRecorder(h, s.Assignment.Id, s.Student, at.Id); h.Notifier = recorder;
         await h.Assignments.ChangeExtraMinutesAsync(s.Assignment.Id, s.Student, 25, "Mất điện", s.Lecturer);
@@ -249,7 +248,6 @@ public class Tang5c2Tests
         var html = WebUtility.HtmlDecode(await Tang4ViewTests.Render("Assignments", "CloseChoice", result.Model!,
             new() { ["OpenAttempts"] = 1, ["ExtraTimeOpenAttempts"] = result.ViewData["ExtraTimeOpenAttempts"] }));
         Assert.Contains("Trong đó 1 học viên được cộng thêm giờ riêng", html);
-        // Hộp đóng bài nói rõ chuyện xảy ra với bài đang làm ở từng lựa chọn.
         Assert.Contains("câu chưa làm tính 0 điểm", html); Assert.Contains("còn 15 phút để làm nốt", html);
         await h.Assignments.CloseNowAsync(s.Assignment.Id, assistant);
         Assert.Equal(AttemptStatus.Ended, at.Status);
@@ -288,7 +286,6 @@ public class Tang5c2Tests
         Assert.Equal($"Bạn được thêm 1 lượt ở bài {s.Quiz.Title}", NotificationService.Payload(notice).Text);
         var second = await h.Attempts.StartAsync(s.Assignment.Id, s.Student); Assert.NotEqual(first.Id, second.Id);
         await h.Attempts.FinishAsync(second.Id, s.Student);
-        // (D15) câu lỗi nói con số tối thiểu thay vì "không quá giới hạn cho phép".
         if (individual)
             Assert.Equal("Học viên này đã dùng 2 lượt, nên lượt cộng riêng phải từ 1 trở lên.",
                 (await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.ChangeExtraAttemptsAsync(s.Assignment.Id, s.Student, 0, "Giảm", s.Lecturer))).Message);
@@ -485,7 +482,7 @@ internal sealed class AdjustmentRecorder(Harness h, int assignmentId, string lea
         var at = await fresh.Attempts.Include(a => a.Participant).ThenInclude(p => p.Assignment).SingleAsync(a => a.Id == attemptId);
         Assert.Equal(25, at.Participant.ExtraMinutes);
         Assert.Equal(AttemptRules.DeadlineFor(at.Participant.Assignment, at.Participant), at.DeadlineAt);
-        Assert.True(await fresh.Notifications.AnyAsync(n => n.UserId == learner && n.Type != NotificationType.NewAssignment)); // bỏ thông báo "bài mới" có sẵn từ lúc giao
+        Assert.True(await fresh.Notifications.AnyAsync(n => n.UserId == learner && n.Type != NotificationType.NewAssignment));
         Events.Add(name);
     }
     public Task AttemptAsync(long id, string eventName, LearnNotice notice)

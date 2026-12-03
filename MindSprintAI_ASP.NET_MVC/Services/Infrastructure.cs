@@ -14,7 +14,6 @@ public interface IEmailSender
     Task SendAsync(string to, string subject, string htmlBody);
 }
 
-// Ghi email ra App_Data/emails: dùng khi chưa cấu hình Smtp:* (xem SmtpEmail.cs), và làm bản sao ở máy dev.
 public class FileEmailSender(IWebHostEnvironment env, TimeProvider clock) : IEmailSender
 {
     public async Task SendAsync(string to, string subject, string htmlBody)
@@ -28,7 +27,6 @@ public class FileEmailSender(IWebHostEnvironment env, TimeProvider clock) : IEma
     }
 }
 
-// Việt Nam không đổi giờ theo mùa nên dùng độ lệch cố định UTC+7. Database luôn lưu UTC.
 public static class VnTime
 {
     private static readonly TimeSpan Offset = TimeSpan.FromHours(7);
@@ -42,25 +40,22 @@ public static class VnTime
         vnLocal == null ? null : DateTime.SpecifyKind(vnLocal.Value - Offset, DateTimeKind.Utc);
 }
 
-// Link đặt lại mật khẩu: hạn 30 phút, dùng một lần, xin link mới thì link cũ hết hiệu lực (55).
 public class PasswordResetService(UserManager<ApplicationUser> users, IEmailSender email, TimeProvider clock, AccountLockService locks,
     AccountEmailService accountEmail, AppDbContext db, AuditLog? audit = null)
 {
     private const string Provider = "QuizReset", Name = "Nonce";
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
 
-    // Trả về link (để màn hình thử ở máy hiện ra); null nếu email không có trong hệ thống.
     public async Task<string?> RequestAsync(string emailAddress, Func<string, string, string, string> buildLink)
     {
         var user = await users.FindByEmailAsync(emailAddress.Trim());
-        if (audit != null) await audit.WriteSeparateAsync(AuditAction.PasswordRequested, "User", user?.Id ?? "", user?.Id); // (NK3)
+        if (audit != null) await audit.WriteSeparateAsync(AuditAction.PasswordRequested, "User", user?.Id ?? "", user?.Id);
         if (user == null) return null;
         if (!user.EmailConfirmed) return await accountEmail.SendRegistrationAsync(user);
         if (!await accountEmail.TryReserveAsync(user)) return null;
         var token = await users.GeneratePasswordResetTokenAsync(user);
         var nonce = Guid.NewGuid().ToString("N");
         var expires = clock.GetUtcNow().UtcDateTime + Lifetime;
-        // Ghi đè nonce cũ: link xin trước đó không còn khớp nữa.
         await users.SetAuthenticationTokenAsync(user, Provider, Name, $"{nonce}|{expires:O}");
         var link = buildLink(user.Id, token, nonce);
         await email.SendAsync(user.Email!, $"Đặt lại mật khẩu {Brand.Name}",
@@ -81,7 +76,7 @@ public class PasswordResetService(UserManager<ApplicationUser> users, IEmailSend
                 || DateTime.Parse(expiresText, null, System.Globalization.DateTimeStyles.RoundtripKind) <= clock.GetUtcNow().UtcDateTime)
                 throw new BusinessException("Link đặt lại mật khẩu đã hết hiệu lực. Hãy xin link mới.");
 
-            if (audit != null) audit.PasswordAction = AuditAction.PasswordReset; // (NK3)
+            if (audit != null) audit.PasswordAction = AuditAction.PasswordReset;
             var result = await users.ResetPasswordAsync(user, token, newPassword);
             if (audit != null) audit.PasswordAction = null;
             if (!result.Succeeded) throw new BusinessException(string.Join(" ", result.Errors.Select(e => e.Description)));
@@ -93,7 +88,6 @@ public class PasswordResetService(UserManager<ApplicationUser> users, IEmailSend
                 db.Audit?.Add(AuditAction.ExternalRemoved, "User", userId, userId);
             }
             await users.RemoveAuthenticationTokenAsync(user, Provider, Name);
-            // Đặt lại mật khẩu đổi SecurityStamp → thiết bị khác bị đăng xuất; gỡ luôn khóa 15 phút (55).
             await users.SetLockoutEndDateAsync(user, null);
             await users.ResetAccessFailedCountAsync(user);
             await db.SaveChangesAsync();
@@ -118,15 +112,11 @@ public class VietnameseIdentityErrors : IdentityErrorDescriber
     public override IdentityError InvalidEmail(string? email) => new() { Code = nameof(InvalidEmail), Description = "Email không hợp lệ." };
 }
 
-// Lỗi nghiệp vụ → báo lỗi tiếng Việt (JSON cho fetch, quay lại trang trước cho form); không có quyền → 403.
 public class BusinessExceptionFilter(ITempDataDictionaryFactory tempData, AuditLog? audit = null,
     ILogger<BusinessExceptionFilter>? logger = null) : IAsyncExceptionFilter
 {
     public const string BusyMessage = "Hệ thống đang bận, bạn thử lại sau vài giây.";
 
-    // Thử tải P3 14/11/2026 (người dùng duyệt): chờ khóa quá lâu khi máy chủ quá tải không phải lỗi hệ thống —
-    // báo câu dễ hiểu thay cho trang lỗi 500. 50000/51000 = khóa ứng dụng (sp_getapplock) hết giờ chờ, -2 = lệnh SQL quá giờ,
-    // 1222 = chờ khóa dòng quá giờ, 1205 = bị chọn hủy khi hai bên chờ nhau. Câu SQL lỗi vẫn được EF ghi nhật ký.
     public static bool IsBusy(Exception? ex)
     {
         for (; ex != null; ex = ex.InnerException)
@@ -140,20 +130,16 @@ public class BusinessExceptionFilter(ITempDataDictionaryFactory tempData, AuditL
         if (context.Exception is BusinessException or ForbiddenException)
         {
             if (audit != null) await audit.RejectedAsync(context.Exception,
-                context.RouteData.Values["controller"] + "/" + context.RouteData.Values["action"]); // (NK1, NK3)
+                context.RouteData.Values["controller"] + "/" + context.RouteData.Values["action"]);
             else logger?.LogInformation("Business rejection {ExceptionType} at {RequestPath}",
                 context.Exception.GetType().Name, LogRedaction.StripQuery(context.HttpContext.Request.Path));
         }
         OnException(context);
     }
 
-    // Giữ hàm dựng response thuần để các ca tầng trước tiếp tục kiểm tra mà không truy cập DB.
     public void OnException(ExceptionContext context)
     {
         var http = context.HttpContext;
-        // fetch từ trang (kèm header mã chống giả mạo) luôn nhận lỗi JSON: "mở câu" xin HTML nhưng không được chuyển hướng
-        // về trang trước, nếu không play.js sẽ chèn nguyên trang vào chỗ câu hỏi.
-        // REST API v1: lỗi theo ProblemDetails (RFC 7807). "Không tìm thấy…" → 404, không có quyền → 403, còn lại → 400.
         if (context.ActionDescriptor.EndpointMetadata.OfType<ApiControllerAttribute>().Any() && context.Exception is BusinessException or ForbiddenException)
         {
             var code = context.Exception is ForbiddenException ? 403 : context.Exception.Message.StartsWith("Không tìm thấy", StringComparison.Ordinal) ? 404 : 400;
@@ -187,13 +173,8 @@ public class BusinessExceptionFilter(ITempDataDictionaryFactory tempData, AuditL
     }
 }
 
-// Người dùng báo 14/11/2026 (thử tải A4, Safari): mở thêm trang khác của MindSprint AI rồi quay lại trang làm bài thì mọi thao tác bị từ chối
-// (mã chống giả mạo của trang đã cũ) và trang chỉ báo "hãy thử lại". Ghi nhật ký để biết lý do; yêu cầu gửi từ trang (fetch kèm
-// header mã) nhận JSON reload để trang làm bài hiện nút "Tải lại trang".
-// Lý do bị từ chối đã được chính bộ lọc chống giả mạo ghi (mức Information, xem SystemLogging) — không ghi thêm dòng nữa để tránh tràn nhật ký.
 public sealed class StaleFormFilter : IAlwaysRunResultFilter
 {
-    // Câu chung cho mọi trang (đăng nhập passkey, thẻ, thông báo...); trang làm bài tự thêm "các câu đã lưu vẫn còn".
     public const string Message = "Trang này đã cũ (có thể bạn vừa mở một trang khác của MindSprint AI). Hãy tải lại trang để làm tiếp.";
 
     public void OnResultExecuting(ResultExecutingContext context)

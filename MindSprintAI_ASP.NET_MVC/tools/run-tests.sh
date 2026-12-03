@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# (NK6) bash tools/run-tests.sh [--filter ...]; only the test project's configured databases.
 set -u
 set -o pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,13 +19,11 @@ test_exit_code=${PIPESTATUS[0]}
     if [[ -f "$run_directory/results.trx" ]]; then
         sed -n 's/.*<Counters \([^>]*\)\/>.*/Totals: \1/p' "$run_directory/results.trx"
         printf 'Failed tests:\n'
-        # TRX puts each UnitTestResult on one line; names stay XML-escaped for safe plain text.
         sed -n '/<UnitTestResult .*outcome="Failed"/s/.*testName="\([^"]*\)".*/\1/p' "$run_directory/results.trx"
     else
         printf 'No trx produced: see console.log (build/runner failure).\n'
     fi
 } > "$run_directory/summary.txt"
-# (NK6) Retention: 20 newest runs. Direct timestamp children only; ignore links.
 mapfile -t runs < <(find "$results_root" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^[0-9]{8}-[0-9]{6}$' | sort -r)
 for old_run in "${runs[@]:20}"; do
     [[ "$old_run" =~ ^[0-9]{8}-[0-9]{6}$ && ! -L "$results_root/$old_run" ]] || continue

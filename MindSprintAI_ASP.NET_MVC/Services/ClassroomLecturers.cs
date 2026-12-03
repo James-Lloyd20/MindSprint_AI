@@ -20,10 +20,8 @@ public partial class ClassroomService
             ?? throw new BusinessException("Không tìm thấy tài khoản với email này");
     }
 
-    // (L1–L7) cùng sổ lời mời với chuyển lớp, chưa cấp quyền trước chấp nhận.
     public Task AddAssistantAsync(int id, string email, string userId) => invitations.InviteAssistantAsync(id, email, userId);
 
-    // (mục 14) thông báo phải nói rõ lớp nào; người dùng có thể ở nhiều lớp.
     private Task<string> RoomNameAsync(int id) => db.Classrooms.Where(c => c.Id == id).Select(c => c.Name).SingleAsync();
 
     public async Task RemoveAssistantAsync(int id, int memberId, string userId)
@@ -38,7 +36,7 @@ public partial class ClassroomService
         member.Status = ClassMemberStatus.Removed; member.LeftAt = Now;
         var notices = new NotificationService(db, clock, notifier);
         await notices.AddAsync(member.UserId, NotificationType.Assistant, new($"Bạn đã được gỡ vai giảng viên phụ lớp {await RoomNameAsync(id)}.", "/Classrooms", ClassroomId: id));
-        db.Audit?.Add(AuditAction.AssistantRemoved, "ClassMember", memberId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssistantRemoved, "ClassMember", memberId, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         await notices.PushAsync(member.UserId);
     }
@@ -50,7 +48,6 @@ public partial class ClassroomService
         var assignments = await ClassroomLock.AssignmentsAsync(db, id);
         await ClassroomLock.MembersAsync(db, id);
         await EnsureMainLecturerAsync(id, userId);
-        // (31A, 48A) không xóa lớp còn bài mở; giữ toàn bộ kết quả qua xóa mềm.
         if (assignments.Any(a => a.Status == AssignmentStatus.Open && (a.Mode == AssignmentMode.Test
             ? a.TestEndsAt == null || a.TestEndsAt > Now : a.DueAt == null || a.DueAt > Now))
             || await db.Attempts.AnyAsync(at => at.Participant.Assignment.ClassroomId == id
@@ -63,7 +60,7 @@ public partial class ClassroomService
         foreach (var pending in await db.ClassTransfers.Where(t => t.ClassroomId == id && t.Status == ClassTransferStatus.Pending
             && !db.Invitations.Any(i => i.TransferId == t.Id)).ToListAsync())
             pending.Status = ClassTransferStatus.Cancelled;
-        db.Audit?.Add(AuditAction.ClassroomDeleted, "Classroom", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ClassroomDeleted, "Classroom", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         foreach (var invitation in cancelled) await invitations.AfterFinishAsync(invitation);
     }

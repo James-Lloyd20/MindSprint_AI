@@ -30,7 +30,6 @@ public class Tang6cPureTests
             ["Authentication:Microsoft:ClientId"] = "test-id", ["Authentication:Microsoft:ClientSecret"] = "test-secret"
         }.Concat(extra.Select(x => new KeyValuePair<string, string?>(x.Key, x.Value)))).Build();
 
-    // Lỗi thật khi thử: Google tự chọn tài khoản đang đăng nhập nên không nối được tài khoản thứ hai.
     [Fact]
     public void LuonHienTrangChonTaiKhoan() => Assert.Equal(
         "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&state=y&prompt=select_account",
@@ -190,7 +189,6 @@ public class Tang6cTests
         await h.Assignments.ChangeStrangerPolicyAsync(s.Assignment.Id, StrangerPolicy.Allow, s.Lecturer);
         using var i = Identity(h); var token = GuestService.NewToken();
         var guest = await i.Guests.JoinAsync(s.Assignment.Id, "Khách", token);
-        // (T7) giữ cookie thiết bị như trình duyệt thật; thiếu nó thì đăng nhập không cấp được mã phiên.
         i.Http.Request.Headers.Cookie = $"{GuestService.CookieName}={token}; {LearnDevice.CookieName}={i.Cookies[LearnDevice.CookieName]}";
         var info = Info(provider); var outcome = await i.External.SignInAsync(info, i.Guests);
         Assert.True(outcome.Succeeded); Assert.True(outcome.MergedGuest);
@@ -238,7 +236,6 @@ public class Tang6cTests
         Assert.True((await i.Users.AddLoginAsync(user, info)).Succeeded);
         if (admin) Assert.True((await i.Users.AddOrUpdatePasskeyAsync(user, TestPasskeyHandler.NewKey())).Succeeded);
         else await i.EnableAppAsync(user);
-        // Đi qua callback thật, chỉ cookie external được dựng cục bộ; không gọi OAuth.
         var properties = i.SignIn.ConfigureExternalAuthenticationProperties(info.LoginProvider, "/Account/ExternalLoginCallback");
         await i.Http.SignInAsync(IdentityConstants.ExternalScheme, info.Principal, properties); await i.NextAsync();
         var result = Assert.IsType<RedirectToActionResult>(await i.Controller().ExternalLoginCallback("/Account", i.External));
@@ -304,7 +301,7 @@ public class Tang6cTests
         Assert.Equal(3, i.Email.Messages.Count);
         foreach (var body in i.Email.Messages)
         {
-            var text = WebUtility.HtmlDecode(body); Assert.Contains("Nếu không phải bạn", text); Assert.Contains("/Account", text); // SetPassword qua controller dùng FakeUrl ("/Account/Index")
+            var text = WebUtility.HtmlDecode(body); Assert.Contains("Nếu không phải bạn", text); Assert.Contains("/Account", text);
             Assert.DoesNotContain("DO-NOT-EMAIL", text); Assert.DoesNotContain("token=", text); Assert.DoesNotContain("code=", text);
         }
     }
@@ -416,7 +413,7 @@ public class Tang6cTests
         using var h = new Harness(); var address = Guid.NewGuid() + "@test.vn";
         using var i = Identity(h, Tang6cPureTests.Config(("Admin:Emails:0", address)));
         var user = await ProviderUser(i, Info(email: address)); Assert.True(user.IsSystemAdmin);
-        Assert.Null(i.Http.User.FindFirst("amr")); // Chưa có phương thức mạnh: middleware yêu cầu thiết lập.
+        Assert.Null(i.Http.User.FindFirst("amr"));
     }
 
     [Fact]

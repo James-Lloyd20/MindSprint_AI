@@ -30,7 +30,7 @@ public partial class AttemptService
             if (a.ActiveDeviceId == device.Id) ApplyDeviceSignals(a, signals == null ? null : signals with
                 { FullHash = NeedsConsent(a.Participant.Assignment) || a.MonitorScreen ? signals.FullHash : null });
         }
-        db.Audit?.Add(AuditAction.DeviceConsentGiven, "Attempt", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.DeviceConsentGiven, "Attempt", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await NotifyLiveChangesAsync();
     }
 
@@ -38,15 +38,14 @@ public partial class AttemptService
     {
         reason = reason?.Trim();
         if (reason?.Length > 200) throw new BusinessException("Lý do chuyển thiết bị tối đa 200 ký tự.");
-        if (a.DeviceChanges.Any(r => r.Status == DeviceChangeStatus.Pending)) return; // (F2) dưới khóa lượt.
+        if (a.DeviceChanges.Any(r => r.Status == DeviceChangeStatus.Pending)) return;
         a.DeviceChanges.Add(new() { CreatedAt = Now, RequestingDeviceId = device.Id, Reason = reason,
             LightHash = signals?.LightHash, FullHash = a.DeviceConsentAt != null ? signals?.FullHash : null, NetworkPrefix = signals?.NetworkPrefix });
-        db.Audit?.Add(AuditAction.DeviceChangeRequested, "Attempt", a.Id); // (NK3)
+        db.Audit?.Add(AuditAction.DeviceChangeRequested, "Attempt", a.Id);
         liveChanges.Add(a.Participant.AssignmentId);
         await BellLecturersAsync(a, NotificationType.DeviceChange, "Học viên xin chuyển thiết bị. Hãy xem yêu cầu để cho chuyển hoặc từ chối.");
     }
 
-    // (F11) lọc trong SQL; cả GV chính/phụ dùng tùy chọn riêng, không ảnh hưởng live.
     private IQueryable<string> BellLecturers(int? classroomId, NotificationType type) =>
         db.ClassMembers.Where(m => m.ClassroomId == classroomId
             && m.Classroom.DeletedAt == null && m.Status == ClassMemberStatus.Active
@@ -73,7 +72,7 @@ public partial class AttemptService
         foreach (var r in a.DeviceChanges.Where(r => r.Status == DeviceChangeStatus.Pending))
         { r.Status = DeviceChangeStatus.Cancelled; r.DecidedAt = Now; }
         liveChanges.Add(a.Participant.AssignmentId);
-        db.Audit?.Add(AuditAction.DeviceChangeCancelled, "Attempt", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.DeviceChangeCancelled, "Attempt", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await NotifyLiveChangesAsync();
     }
 
@@ -83,7 +82,6 @@ public partial class AttemptService
             ?? throw new ForbiddenException();
         await using var tx = await db.Database.BeginTransactionAsync();
         var assignment = await AttemptLock.AssignmentAsync(db, header.AssignmentId);
-        // (F3) cùng quyền với màn hình theo dõi: GV chính/phụ đang hoạt động trong lớp còn tồn tại.
         if (assignment.ClassroomId == null || !await db.ClassMembers.AnyAsync(m => m.ClassroomId == assignment.ClassroomId
             && m.UserId == lecturerId && m.Classroom.DeletedAt == null && m.Status == ClassMemberStatus.Active
             && (m.Role == ClassRole.MainLecturer || m.Role == ClassRole.AssistantLecturer))) throw new ForbiddenException();
@@ -103,13 +101,12 @@ public partial class AttemptService
                 a.ActiveDeviceId = request.RequestingDeviceId;
                 a.DisconnectedAt = Now; a.Status = AttemptStatus.InProgress;
                 ApplyDeviceSignals(a, new(request.LightHash, request.FullHash, request.NetworkPrefix));
-                // (H2) máy mới bắt đầu nhịp theo dõi; không tính sự mất liên lạc của máy cũ.
                 ScreenMonitoringRules.CloseAll(a, Now);
                 a.MonitorHeartbeatAt = Now;
             }
         }
         liveChanges.Add(assignment.Id);
-        db.Audit?.Add(approve ? AuditAction.DeviceChangeApproved : AuditAction.DeviceChangeRejected, "Attempt", id, lecturerId); // (NK3)
+        db.Audit?.Add(approve ? AuditAction.DeviceChangeApproved : AuditAction.DeviceChangeRejected, "Attempt", id, lecturerId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await NotifyLiveChangesAsync();
         if (old.Length > 0) await notifier.MovedAsync(id, old);
         return assignment.Id;

@@ -4,7 +4,6 @@
     const badge = document.getElementById('assignment-warning-count');
     if (live && warnings && badge) {
         const update = () => {
-            // Keep a lecturer's pending approval/focus until they leave this panel.
             if (warnings.contains(document.activeElement)) return;
             const template = live.querySelector('[data-warning-template]');
             if (!template) return;

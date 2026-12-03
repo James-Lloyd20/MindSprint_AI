@@ -1,14 +1,10 @@
-// Đóng bài giao khi còn học viên đang làm: máy chủ trả trang "Đóng ngay / Đóng sau 15 phút".
-// Ở đây hiện luôn thành hộp nổi trên trang bảng điểm (nền tối mờ) thay vì chuyển sang trang khác.
-// Không có JavaScript thì form vẫn gửi bình thường và hiện trang chọn như cũ.
 (() => {
     const form = document.querySelector('form[data-close-popup]');
     if (!form || !window.bootstrap?.Modal || !window.fetch) return;
     form.addEventListener('submit', async e => {
-        if (!form.dataset.confirmed) return; // lần gửi đầu để site.js hỏi xác nhận trước
+        if (!form.dataset.confirmed) return;
         e.preventDefault();
         try {
-            // redirect: 'manual' để lời nhắn "Đã đóng bài giao" còn nguyên cho lần tải trang kế tiếp.
             const res = await fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', redirect: 'manual' });
             const card = res.type === 'opaqueredirect' ? null
                 : new DOMParser().parseFromString(await res.text(), 'text/html').querySelector('[role="alertdialog"]');

@@ -29,7 +29,7 @@ public class Tang3ViewTests
         await using var app = builder.Build();
         app.MapDefaultControllerRoute();
         app.Urls.Add("http://127.0.0.1:0");
-        await app.StartAsync(); // khởi tạo route thật để kiểm tra cả URL của form Kiểm tra lại.
+        await app.StartAsync();
         using var scope = app.Services.CreateScope();
         var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         http.Request.Scheme = "http";
@@ -46,8 +46,6 @@ public class Tang3ViewTests
         var temp = scope.ServiceProvider.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(http);
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
         await view.View.RenderAsync(new ViewContext(action, view.View, data, temp, writer, new HtmlHelperOptions()));
-        // Mốc thời gian ISO có 7 chữ số lẻ của giây (vd. "08:00:58.9593279Z") thỉnh thoảng chứa đúng đáp án số "9327"
-        // → test hỏng ngẫu nhiên (gặp 15/11/2026). Thay mốc thời gian bằng chữ cố định rồi mới tìm đáp án trong HTML.
         return System.Text.RegularExpressions.Regex.Replace(writer.ToString(), @"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?", "THOI_DIEM");
     }
 
@@ -95,6 +93,6 @@ public class Tang3ViewTests
         Assert.Contains("/Import/Recheck", html);
         Assert.DoesNotContain("<script>alert", html);
         if (Environment.GetEnvironmentVariable("TANG3_VIEW_OUTPUT") is { } path)
-            await File.WriteAllTextAsync(path, html); // tùy chọn xuất HTML thật cho kiểm tra bố cục ngoài SQL.
+            await File.WriteAllTextAsync(path, html);
     }
 }

@@ -2,7 +2,6 @@
 @model List<KanbanTask>
 @{
     ViewData["Title"] = "Công việc";
-    // Bố cục theo trang "Công việc" của nhóm (docs/giao-dien-nhom/10, 12, 13).
     var columns = new[] { (KanbanStatus.Todo, "Chưa bắt đầu"), (KanbanStatus.Doing, "Đang làm"), (KanbanStatus.Done, "Hoàn thành") };
     string PriorityLabel(KanbanPriority p) => p switch { KanbanPriority.Low => "Thấp", KanbanPriority.High => "Cao", _ => "Trung bình" };
 }
@@ -57,7 +56,6 @@
                         <div class="kanban-card-foot">
                             @if (t.DueDate is { } due) { <span class="kanban-due" title="Hạn hoàn thành"><icon name="calendar" />@due.ToString("dd/MM/yyyy")</span> } else { <span></span> }
                             <div class="kanban-card-actions">
-                                @* Nút mũi tên: dùng được bằng bàn phím và trên điện thoại (không kéo thả được). *@
                                 @if (status != KanbanStatus.Todo)
                                 {
                                     <form method="post" asp-action="Move" asp-route-id="@t.Id"><input type="hidden" name="status" value="@(status - 1)" /><input type="hidden" name="position" value="10000" />

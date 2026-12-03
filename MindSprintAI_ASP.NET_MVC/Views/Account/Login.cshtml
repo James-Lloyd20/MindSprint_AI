@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Đăng nhập";
 }
-@* Thẻ đăng nhập theo hộp đăng nhập của bản nhóm (người dùng chốt 16/11/2026): logo, lời chào, 2 tab, ô nhập có biểu tượng. *@
 <div class="auth-shell">
     <section class="auth-card" aria-labelledby="auth-title">
         <header class="auth-card-header">
@@ -55,7 +54,6 @@
                 <p class="small mt-2 mb-0" role="status" aria-live="polite" data-passkey-status></p>
                 <noscript>Trình duyệt đang tắt JavaScript (phần giúp trang web hoạt động). Hãy bật lại JavaScript trong cài đặt trình duyệt để đăng nhập bằng Passkey.</noscript>
             </form>
-            @* Dùng thử như nhóm (nút demo): chỉ hiện khi chạy thử trên chính máy (Development + localhost). *@
             @if (MindSprintAI_ASP.NET_MVC.Controllers.AccountController.CanUseDemo(Env.IsDevelopment(), Context.Connection.RemoteIpAddress))
             {
                 <form method="post" asp-action="DemoLogin" class="mt-2"><button class="btn btn-secondary w-100"><icon name="sparkles" />Dùng thử tài khoản demo</button></form>

@@ -25,7 +25,6 @@ public class SecurityRound4PureTests
     [InlineData("ForgotPassword", null), InlineData("ForgotPassword", "bad")]
     public async Task U1_MoiPostBatBuocXacMinhTruocKhiDungTaiKhoan(string action, string? token)
     {
-        // Các dịch vụ tài khoản để null: nếu chạm tới trước xác minh thì ca này thất bại.
         var controller = new AccountController(null!, null!, null!, null!, null!, Tang5bPureTests.Turnstile(false),
             null!, null!, null!, null!) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
         controller.Request.Form = new FormCollection(new Dictionary<string, StringValues>
@@ -82,7 +81,7 @@ public class SecurityRound4DbTests
         user.EmailConfirmed = true; Assert.True((await i.Users.UpdateAsync(user)).Succeeded);
         Assert.Null(await Reset(h, i).RequestAsync(user.Email!.ToUpperInvariant(), (_, _, _) => throw new Exception("Đang phải chờ")));
         h.Clock.UtcNow = start.AddMinutes(1);
-        await emails.SendRegistrationAsync(user); // Bạn đã có tài khoản.
+        await emails.SendRegistrationAsync(user);
         Assert.Contains("Bạn đã có tài khoản", i.Email.Subjects.Last());
         for (var n = 2; n < 5; n++)
         {
@@ -245,7 +244,6 @@ public class SecurityRound4DbTests
         using var h = new Harness(); using var i = new TwoFactorIdentity(h);
         var user = await i.PrepareAsync(h); user.EmailConfirmed = false; Assert.True((await i.Users.UpdateAsync(user)).Succeeded);
         var stamp = user.SecurityStamp;
-        // Hai scope chia sẻ khóa bảo vệ token, nhưng mỗi scope có DbContext/UserManager riêng.
         var services = new ServiceCollection(); services.AddLogging(); services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddScoped(_ => DatabaseFixture.NewContext());
         services.AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>().AddUserStore<ProtectedUserStore>().AddDefaultTokenProviders();
@@ -298,7 +296,6 @@ public class SecurityRound4DbTests
             var saved = (await fresh.Quizzes.FindAsync(s.Quiz.Id))!;
             Assert.Equal(deleted, saved.DeletedAt); Assert.Equal(archived, saved.ArchivedAt);
         }
-        // Mô phỏng quiz từng được khôi phục trước bản vá: service sửa vẫn phải chặn.
         s.Quiz.DeletedAt = null; s.Quiz.ArchivedAt = null; await h.Db.SaveChangesAsync();
         var q = s.Quiz.Questions.Single(); var prompt = q.Prompt; var version = q.Version;
         Assert.Equal(message, (await Assert.ThrowsAsync<BusinessException>(() => h.Library.GetOwnedQuizAsync(s.Quiz.Id, s.Lecturer))).Message);

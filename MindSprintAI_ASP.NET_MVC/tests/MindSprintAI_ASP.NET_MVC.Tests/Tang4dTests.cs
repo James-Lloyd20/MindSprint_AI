@@ -34,7 +34,6 @@ public class Tang4dPureTests
     [Fact]
     public void BoGioRiengMacDinhTat()
     {
-        // MindSprint gộp migration Tang4d vào KhoiTao: chỉ còn kiểm mặc định.
         Assert.False(new Assignment().IgnoreQuestionTimers);
         Assert.False(new PracticeSettings(null, null, null).IgnoreQuestionTimers);
         Assert.False(new TestSettings(null, 45).IgnoreQuestionTimers);
@@ -106,7 +105,6 @@ public class Tang4dPureTests
             StudySets = [new() { Id = 1 }], Form = new AssignmentInput()
         }));
         int At(string s) => html.IndexOf(s, StringComparison.Ordinal);
-        // GV chọn bài trước, đặt giờ sau; giám sát máy làm bài nằm trong mục "Cài đặt thêm" thu gọn.
         Assert.True(At("id=\"Mode\"") < At("id=\"QuizId\"") && At("id=\"QuizId\"") < At("id=\"DueAt\""));
         var more = html[At("<details class=\"col-12 b-more-settings\"")..At("</details>")];
         Assert.DoesNotContain(" open", more[..more.IndexOf('>')]);
@@ -168,7 +166,6 @@ public class Tang4dTests
         var connections = Connections(h, new TestLearnHub());
         if (action == "disconnect") await connections.JoinAttemptAsync("hv", a!.Id, s.Student, h.Device.Id);
         var fake = new RecordingLearnNotifier(); h.Notifier = fake;
-        // (E) đọc bằng connection khác: gửi trước commit sẽ bị khóa hoặc không thấy thay đổi.
         fake.OnLecturers = async notice =>
         {
             using var fresh = DatabaseFixture.NewContext(); fresh.Database.SetCommandTimeout(3);
@@ -268,9 +265,8 @@ public class Tang4dTests
         Assert.Null(opened.SecondsLeft); Assert.False(opened.Question.BodyHidden);
         h.Clock.UtcNow = h.Clock.UtcNow.AddSeconds(40);
         await Tang4DbTests.Answer(h, a, a.Questions[0], s.Student);
-        await Tang4DbTests.Answer(h, a, a.Questions[1], s.Student); // câu không cần OpenQuestion.
+        await Tang4DbTests.Answer(h, a, a.Questions[1], s.Student);
         Assert.All(a.Questions, q => { Assert.Null(q.TimerStartedAt); Assert.Null(q.TimeLeftSeconds); Assert.Equal(1, q.AnswerCount); });
-        // (E, lựa chọn B) Kiểm tra khóa sau lượt đầu; Ôn tập đổi được nhưng lượt đã mở giữ bản chụp cũ.
         if (test) await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.ChangeQuestionTimersAsync(s.Assignment.Id, false, s.Lecturer));
         else await h.Assignments.ChangeQuestionTimersAsync(s.Assignment.Id, false, s.Lecturer);
         Assert.Equal(test, (await h.Db.Assignments.AsNoTracking().SingleAsync(x => x.Id == s.Assignment.Id)).IgnoreQuestionTimers);
@@ -348,7 +344,7 @@ public class Tang4dTests
         await h.Attempts.GetStateAsync(a.Id, s.Student);
         Assert.Single(fake.LecturerEvents);
         await h.Attempts.GetStateAsync(a.Id, s.Student);
-        Assert.Single(fake.LecturerEvents); // không tạo vòng thông báo khi đọc lại bảng/trạng thái.
+        Assert.Single(fake.LecturerEvents);
     }
 
     [Theory]
@@ -376,7 +372,6 @@ public class Tang4dTests
     [Fact]
     public async Task GiangVienPhuMoDuocTrangChiTietVaKhaoSat()
     {
-        // (48A) hồi quy: SurveyService từng chỉ cho người tạo bài giao, làm GV phụ bị 403 cả trang chi tiết.
         using var h = new Harness(); var s = await h.ScenarioAsync(questions: 1);
         var assistant = await h.UserAsync("GV phụ");
         h.Db.ClassMembers.Add(new ClassMember { ClassroomId = s.Room.Id, UserId = assistant,

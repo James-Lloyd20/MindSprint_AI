@@ -106,7 +106,6 @@ public class Tang4bPureTests
     [Fact]
     public void MatKetNoiChoPhepTrong()
     {
-        // MindSprint gộp migration Tang4b vào KhoiTao: kiểm cột trên model.
         using var db = DatabaseFixture.NewContext();
         Assert.True(db.Model.FindEntityType(typeof(Attempt))!.FindProperty(nameof(Attempt.DisconnectedAt))!.IsNullable);
     }
@@ -156,7 +155,6 @@ public class Tang4bPureTests
         Assert.DoesNotContain("<script>", close);
         Assert.Contains("name=\"delayed\" value=\"true\"", close);
         Assert.Contains("name=\"delayed\" value=\"false\"", close);
-        // Bài chỉ có thẻ ghi nhớ không có tên quiz: không để câu thành "đang làm bài ."
         var cards = WebUtility.HtmlDecode(await Render("Assignments", "CloseChoice", new Assignment { Id = 1 }, new() { ["OpenAttempts"] = 1 }));
         Assert.Contains("đang làm bài <b>Thẻ ghi nhớ</b>", cards);
         Assert.DoesNotContain("cộng thêm giờ", cards);
@@ -196,14 +194,14 @@ public sealed class RecordingLearnNotifier : ILearnNotifier
     {
         var notice = new LecturerNotice(assignmentId, recheckAfterSeconds);
         if (OnLecturers != null) await OnLecturers(notice);
-        lock (LecturerEvents) LecturerEvents.Add(notice); // dịch vụ thật gửi song song (Task.WhenAll): List thường mất phần tử.
+        lock (LecturerEvents) LecturerEvents.Add(notice);
     }
     public List<string> MovedConnections { get; } = [];
     public Func<string, LearnNotice, Task>? OnNotice { get; set; }
     public async Task AttemptAsync(long attemptId, string eventName, LearnNotice notice)
     {
         if (OnNotice != null) await OnNotice(eventName, notice);
-        lock (Events) Events.Add((eventName, notice)); // thông báo đóng bài gửi song song; khóa để không mất sự kiện.
+        lock (Events) Events.Add((eventName, notice));
     }
     public Task TestStartedAsync(int assignmentId) => AttemptAsync(0, "test-started", new LearnNotice(AssignmentId: assignmentId));
     public Task MovedAsync(long attemptId, IReadOnlyList<string> oldConnections)
@@ -424,7 +422,6 @@ public class Tang4bTests
         Assert.Equal(2, draft.FirstScore);
         Assert.Equal(3, a.FirstScore);
         Assert.True(a.Participant.CompletionLabels.HasFlag(CompletionLabels.RemovedFromClass));
-        // (B4b, 67) trang GV ghi đúng lý do: tự rời ≠ bị xóa; không kèm thêm "Đã rời lớp" cho người bị xóa.
         var (_, rows) = await h.Gradebook.GetReportAsync(s.Assignment.Id, s.Lecturer);
         Assert.Equal([leave ? "Bị dừng do rời lớp" : "Bị dừng do bị xóa khỏi lớp"],
             DisplayText.Of(rows.Single(r => r.UserId == s.Student).Labels).ToList());

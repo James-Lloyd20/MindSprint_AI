@@ -5,7 +5,6 @@ namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 public enum AuditActorKind { User = 1, Guest = 2, System = 3 }
 public enum AuditResult { Success = 1, Denied = 2, Failed = 3 }
 
-// (NK3) Giá trị đã phát hành chỉ được thêm ở cuối, không đổi số hoặc dùng lại.
 public enum AuditAction
 {
     Registered = 1, EmailConfirmed = 2, LoginSucceeded = 3, LoginFailed = 4, LoggedOut = 5,
@@ -38,11 +37,10 @@ public enum AuditAction
     AttemptStopped = 107, AttemptCompleted = 108,
     UnhideRequested = 109, ContentUnhidden = 110, UnhideRejected = 111,
     ClassroomJoinPolicyChanged = 112, AccountDeleted = 113,
-    PaperGraded = 114, // GV chấm tay bài làm theo đề
-    DisplayNameChanged = 115 // tự đổi tên hiển thị (ProfileService)
+    PaperGraded = 114,
+    DisplayNameChanged = 115
 }
 
-// (NK3) Không FK vào dữ liệu sống: vẫn tra được sau khi đối tượng bị xóa; không lưu địa chỉ mạng.
 public sealed class AuditEntry
 {
     public long Id { get; set; }

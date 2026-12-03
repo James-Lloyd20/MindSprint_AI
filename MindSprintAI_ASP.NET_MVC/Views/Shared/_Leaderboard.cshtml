@@ -1,11 +1,9 @@
 @model (Leaderboard Board, string Title, bool ClassBoard)
-@* Bảng xếp hạng dùng chung (bài / lớp). Học viên: top 10 + dòng của mình; giảng viên: cả bảng, chọn số người mỗi trang (18/11). *@
 @{
     var b = Model.Board;
     var anchor = Model.ClassBoard ? "class-rank-title" : "assignment-rank-title";
     string Time(TimeSpan? t) => t is not { } v ? "—" : v.TotalHours >= 1 ? $"{(int)v.TotalHours} giờ {v.Minutes} phút" : v.TotalMinutes >= 1 ? $"{(int)v.TotalMinutes} phút {v.Seconds} giây" : $"{v.Seconds} giây";
     string Medal(int rank) => rank switch { 1 => "rank-gold", 2 => "rank-silver", 3 => "rank-bronze", _ => "" };
-    // Bảng đầy đủ của giảng viên (không có dòng "hạng của bạn" tách riêng) thì chia trang; 0 = hiện tất cả.
     var full = b.Mine == null && b.Rows.Count == b.Count && b.Count > RankingService.TopForLearners;
     var sizes = new[] { 10, 20, 50, 0 };
     var size = int.TryParse(Context.Request.Query["rankSize"], out var askedSize) && sizes.Contains(askedSize) ? askedSize : 10;

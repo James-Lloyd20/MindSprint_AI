@@ -12,8 +12,8 @@ public class FlashcardsController(FlashcardService cards) : AppController
     {
         var (set, list) = await cards.GetEditorAsync(id, UserId);
         ViewData["Cards"] = list;
-        ViewData["SrsDueCount"] = await cards.PersonalDueCountAsync(id, UserId); // (D5b)
-        return View(nameof(Editor), set); // ghi rõ tên: AddMany gọi lại hàm này khi hiện lại trang sau lỗi
+        ViewData["SrsDueCount"] = await cards.PersonalDueCountAsync(id, UserId);
+        return View(nameof(Editor), set);
     }
 
     [HttpPost]
@@ -24,7 +24,6 @@ public class FlashcardsController(FlashcardService cards) : AppController
         return RedirectToAction(nameof(Editor), null, new { id = studySetId }, $"card-{savedId}");
     }
 
-    // Dán nhiều thẻ (nhập hàng loạt của nhóm). Lỗi thì hiện lại trang Soạn thẻ còn nguyên đoạn đã dán để sửa.
     [HttpPost]
     public Task<IActionResult> AddMany(int studySetId, string? text) => KeepFormOnErrorAsync(async () =>
     {
@@ -48,7 +47,6 @@ public class FlashcardsController(FlashcardService cards) : AppController
     [AllowGuest]
     public async Task<IActionResult> Study(int id, int? assignmentId, bool forgotten = false, bool dueOnly = false)
     {
-        // Trang dùng để nói đúng lý do khi không có thẻ nào (chưa có thẻ / không có thẻ Chưa nhớ / không có thẻ đến hạn).
         ViewData["Forgotten"] = forgotten;
         ViewData["DueOnly"] = dueOnly;
         return View(await cards.GetSessionAsync(id, assignmentId, UserId, forgotten, dueOnly));

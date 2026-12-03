@@ -79,7 +79,6 @@ public class Tang7cPureTests
     [Fact]
     public void EmailNhacViecMacDinhBat()
     {
-        // MindSprint gộp migration Tang7c vào KhoiTao: kiểm giá trị mặc định trên model.
         using var db = new AppDbContext(AppDbContextFactory.BuildOptions(DatabaseFixture.ConnectionString));
         Assert.Equal(true, db.Model.FindEntityType(typeof(ApplicationUser))!.FindProperty(nameof(ApplicationUser.EmailRemindersEnabled))!.GetDefaultValue());
     }
@@ -176,7 +175,7 @@ public class Tang7cTests
         await f.Invitations.DecideAssistantAsync(i.Id, true, u.Id);
         Assert.Equal(ClassMemberStatus.Active, member.Status); Assert.True(await h.Classrooms.IsLecturerAsync(s.Room.Id, u.Id));
         await h.Gradebook.GetReportAsync(s.Assignment.Id, u.Id);
-        Assert.Equal(2, f.Email.Sent.Count); // L7: email mời + email báo chấp nhận cho người mời.
+        Assert.Equal(2, f.Email.Sent.Count);
     }
 
     [Theory]
@@ -215,7 +214,6 @@ public class Tang7cTests
         Assert.Equal(ClassTransferStatus.Expired, (await h.Db.ClassTransfers.SingleAsync(x => x.Id == t.Id)).Status);
         foreach (var id in new[] { s.Lecturer, u.Id })
             Assert.Contains(await h.Db.Notifications.Where(n => n.UserId == id).ToListAsync(), n => NotificationService.Payload(n).Text.Contains("hết hạn"));
-        // DB test dùng chung: worker làm hết hạn cả chuyển lớp của test khác, nên chỉ đếm thư của hai bên này.
         var lecturerEmail = (await h.Db.Users.FindAsync(s.Lecturer))!.Email;
         Assert.Equal(2, f.Email.Sent.Count(m => m.To == u.Email || m.To == lecturerEmail));
     }
@@ -235,7 +233,6 @@ public class Tang7cTests
         Assert.Empty((await f.Invitations.ListAsync(u.Id)).Received);
         Assert.False(await h.Db.Notifications.AnyAsync(n => n.UserId == u.Id));
         var other = await User(h);
-        // Sai tài khoản hoặc email chưa xác minh: vẫn bị chặn, nhưng câu lỗi nói cách xử lý (không chỉ "không có quyền").
         var wrong = await Assert.ThrowsAsync<BusinessException>(() => kind == InvitationKind.Assistant
             ? f.Invitations.DecideAssistantAsync(i.Id, true, other.Id) : f.Transfers.DecideInvitationAsync(i.Id, true, other.Id));
         Assert.Equal(InvitationService.WrongRecipient, wrong.Message); Assert.DoesNotContain(address, wrong.Message);
@@ -294,7 +291,7 @@ public class Tang7cTests
         var last = await h.Classrooms.CreateAsync("21", ClassJoinPolicy.Immediate, lecturer);
         var error = await Assert.ThrowsAsync<BusinessException>(() => f.Classrooms.AddAssistantAsync(last.Id, $"{Guid.NewGuid():N}@test.vn", lecturer));
         Assert.Contains("20", error.Message); Assert.Equal(20, f.Email.Sent.Count);
-        h.Clock.UtcNow = h.Clock.UtcNow.Date.AddHours(17); // 00:00 ngày Việt Nam kế tiếp.
+        h.Clock.UtcNow = h.Clock.UtcNow.Date.AddHours(17);
         await f.Classrooms.AddAssistantAsync(last.Id, $"{Guid.NewGuid():N}@test.vn", lecturer);
         Assert.Equal(21, f.Email.Sent.Count);
     }
@@ -386,7 +383,6 @@ public class Tang7cTests
     public async Task EmailToiDaMotMoiNgayVaMucMoiChoNgaySauNeuConLienQuan()
     {
         using var h = new Harness(); var s = await h.ScenarioAsync(); var f = new Tang7cServices(h); var u = await User(h);
-        // Một lời mời quá 24h được gửi trong digest hôm nay.
         await f.Classrooms.AddAssistantAsync(s.Room.Id, u.Email!, s.Lecturer); var first = await Pending(h, s.Room.Id);
         first.CreatedAt = h.Clock.UtcNow.AddHours(-25); await h.Db.SaveChangesAsync();
         f.Email.Sent.Clear(); await f.Reminders.RunAsync();
@@ -429,7 +425,7 @@ public class Tang7cTests
             await f.Reminders.RunAsync(); Assert.Single(f.Email.Sent, e => e.To == user.Email);
             await f.Reminders.SetEmailEnabledAsync(user.Id, false);
             await f.Classrooms.AddAssistantAsync(s.Room.Id, (await User(h)).Email!, s.Lecturer);
-            Assert.Contains(f.Email.Sent, e => e.Subject.Contains("Lời mời")); // setting không tắt email mời.
+            Assert.Contains(f.Email.Sent, e => e.Subject.Contains("Lời mời"));
         }
     }
 
@@ -453,7 +449,6 @@ public class Tang7cTests
             Assert.Contains(VnTime.Format(h.Clock.UtcNow), text);
         }
         Assert.Contains("Vị trí ước tính theo DB-IP.com", NotificationService.Payload(bell).Text);
-        // Email: không lặp tiêu đề trong thân thư; vị trí không xác định thì không ghi nguồn DB-IP.
         Assert.StartsWith("<p>Firefox trên Windows", WebUtility.HtmlDecode(message.Body));
         Assert.DoesNotContain("db-ip.com", message.Body); Assert.Contains("#protective-lock", message.Body);
         var devices = await h.Db.KnownDevices.Where(d => d.UserId == u.Id).ToListAsync(); Assert.Equal(2, devices.Count);
@@ -479,7 +474,6 @@ public class Tang7cTests
         using var geo = new GeoIpLocation(new ConfigurationBuilder().Build(), new GeoEnvironment());
         var f = new Tang7cServices(h); f.Email.Fail = true;
         var failing = new NewDeviceService(h.Db, h.Clock, f.Email, f.Notices, geo, NullLogger<NewDeviceService>.Instance, SecurityRound1Fixtures.Links);
-        // NextAsync hủy scope cũ: phải lấy UserManager/SignInManager của scope mới.
         await identity.NextAsync(); identity.Http.Items[LearnDevice.CookieName] = new string('c', 64);
         using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
         var login = new LoginService(identity.Users, identity.SignIn, cache, Tang5bPureTests.Turnstile(),
@@ -527,13 +521,13 @@ public class Tang7cTests
                 if (path == "2fa")
                 {
                     Assert.True(outcome.RequiresTwoFactor);
-                    Assert.Equal(n, await h.Db.KnownDevices.CountAsync(d => d.UserId == user.Id)); // chưa hoàn tất chưa ghi.
+                    Assert.Equal(n, await h.Db.KnownDevices.CountAsync(d => d.UserId == user.Id));
                     await i.NextAsync(); i.Http.Items[LearnDevice.CookieName] = new string(n == 0 ? 'a' : 'b', 64);
                     var pending = (await i.TwoFactor.PendingAsync())!;
                     await i.TwoFactor.SendEmailAsync(pending.User.Id);
                     var result = await i.Controller().LoginTwoFactor("email", i.EmailCode(), i.TwoFactor);
                     Assert.IsType<LocalRedirectResult>(result);
-                    h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(2); // lần gửi mã sau đủ 60 giây.
+                    h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(2);
                 }
                 else Assert.True(outcome.Succeeded);
             }

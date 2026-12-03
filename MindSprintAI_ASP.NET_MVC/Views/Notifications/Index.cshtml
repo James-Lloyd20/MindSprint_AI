@@ -86,7 +86,6 @@ else
                 @if (item.Type == NotificationType.NewDevice || unread || hasTarget)
                 {
                     <div class="notif-foot">
-                        @* Chữ thông báo bấm được nhưng trông như đoạn văn; nút này cho thấy rõ chỗ đi tới việc cần xử lý. *@
                         @if (hasTarget)
                         {
                             <button class="btn btn-sm btn-primary" form="notif-open-@item.Id"><icon name="external-link" />Xem chi tiết</button>

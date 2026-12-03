@@ -21,7 +21,6 @@ public class LecturerPromotionService(AppDbContext db, NotificationService notif
             await ClassroomLock.AssignmentsAsync(db, id);
             var members = await ClassroomLock.MembersAsync(db, id);
             var main = members.Single(m => m.Role == ClassRole.MainLecturer && m.Status == ClassMemberStatus.Active);
-            // (53, B5c) đọc lại khóa sau khi đã tuần tự hóa chuyển lớp; mở khóa không tự lấy lại vai chính.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {main.UserId}", cancellationToken);
             if (!await db.AccountLocks.AnyAsync(l => l.UserId == main.UserId && l.UnlockedAt == null && l.StartsAt < cutoff
                 && (l.EndsAt == null || l.EndsAt > now), cancellationToken)) continue;
@@ -48,7 +47,7 @@ public class LecturerPromotionService(AppDbContext db, NotificationService notif
                     recipients.Add(uid);
                 }
             }
-            db.Audit?.Add(AuditAction.LecturerPromoted, "Classroom", id, null); // (NK3)
+            db.Audit?.Add(AuditAction.LecturerPromoted, "Classroom", id, null);
         await db.SaveChangesAsync(cancellationToken); await tx.CommitAsync(cancellationToken);
             await notifications.PushAsync(recipients.ToArray()); count++;
             foreach (var invitation in cancelled) await invitations.AfterFinishAsync(invitation);
@@ -64,7 +63,7 @@ public sealed class LecturerPromotionWorker(IServiceScopeFactory scopes, TimePro
         using var timer = new PeriodicTimer(TimeSpan.FromHours(1), clock);
         while (!stoppingToken.IsCancellationRequested)
         {
-            using var run = new WorkerRun(logger, nameof(LecturerPromotionWorker)); // (NK1)
+            using var run = new WorkerRun(logger, nameof(LecturerPromotionWorker));
             try
             {
                 using var scope = scopes.CreateScope();

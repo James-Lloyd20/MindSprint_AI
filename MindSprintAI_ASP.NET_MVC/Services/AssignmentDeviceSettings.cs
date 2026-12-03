@@ -21,7 +21,7 @@ public partial class AssignmentService
         db.AssignmentChanges.Add(new() { AssignmentId = id, ChangedById = userId, ChangedAt = Now,
             Field = "DeviceMonitoring", OldValue = before, NewValue = $"{deviceLock}/{monitorScreen}/{autoSubmitLeaves}" });
         await new UserSettingPresetService(db, clock).SaveAssignmentAsync(a, userId);
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         await notifier.LecturersAsync(id);
     }

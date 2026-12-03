@@ -8,7 +8,6 @@ public partial class AssignmentService
     public async Task<DateTimeOffset> GetGuestLifetimeAsync(int id)
     {
         var a = await db.Assignments.SingleAsync(a => a.Id == id);
-        // Không hạn/phiên chưa bắt đầu: cookie dài hạn; quyền giờ bài vẫn kiểm ở service.
         return new DateTimeOffset((a.Mode == AssignmentMode.Test ? a.TestEndsAt : a.DueAt) ?? Now.AddDays(365));
     }
 
@@ -21,7 +20,7 @@ public partial class AssignmentService
         db.AssignmentChanges.Add(new() { AssignmentId = id, ChangedById = userId, ChangedAt = Now,
             Field = nameof(a.StrangerPolicy), OldValue = a.StrangerPolicy.ToString(), NewValue = policy.ToString() });
         a.StrangerPolicy = policy;
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await notifier.LecturersAsync(id);
@@ -36,7 +35,7 @@ public partial class AssignmentService
         if (p.AssignmentId != id || !p.IsStranger) throw new ForbiddenException();
         if (p.ApprovalStatus != ApprovalStatus.Pending) throw new BusinessException("Yêu cầu này đã được xử lý.");
         p.ApprovalStatus = approve ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
-        db.Audit?.Add(approve ? AuditAction.StrangerApproved : AuditAction.StrangerRejected, "Participant", participantId, userId); // (NK3)
+        db.Audit?.Add(approve ? AuditAction.StrangerApproved : AuditAction.StrangerRejected, "Participant", participantId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await notifier.StrangerAsync(p.UserId!, id);

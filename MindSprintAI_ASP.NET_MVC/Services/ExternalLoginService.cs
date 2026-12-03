@@ -21,7 +21,7 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
     private const string Invalid = "Không xác thực được tài khoản Google/Microsoft. Hãy thử đăng nhập lại.";
     private const string LinkStamp = "qem:link-stamp", LinkUntil = "qem:link-until";
     public Task RecordFailedAsync() => db.Audit?.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed)
-        ?? Task.CompletedTask; // (NK3) Nhà cung cấp hủy/lỗi trước khi có thông tin tài khoản.
+        ?? Task.CompletedTask;
     public async Task<string[]> ProvidersAsync() => (await signIn.GetExternalAuthenticationSchemesAsync())
         .Where(s => ExternalProviderConfig.Known(s.Name)).Select(s => s.Name).ToArray();
     public async Task<bool> AvailableAsync(string? provider) => ExternalProviderConfig.Known(provider)
@@ -52,7 +52,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
     {
         if (!result.Succeeded) throw new BusinessException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
-    // Hai tài khoản có thể nối cùng key đồng thời: khóa key trước khi kiểm chủ sở hữu.
     private Task LockKeyAsync(ExternalLoginInfo info)
     {
         var resource = "external-login:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(info.LoginProvider + ":" + info.ProviderKey)));
@@ -65,12 +64,12 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         {
             var result = await SignInCoreAsync(info, guests, returnUrl);
             if (!result.Succeeded && !result.RequiresTwoFactor && db.Audit is { HasFailure: false })
-                await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed); // (NK3)
+                await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed);
             return result;
         }
         catch (BusinessException)
         {
-            if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed); // (NK3)
+            if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed);
             throw;
         }
     }
@@ -81,7 +80,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         var user = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
         if (user == null)
         {
-            // Tạo user và nối key cùng giao dịch: AddLogin lỗi không để lại tài khoản mồ côi.
             await using var tx = await db.Database.BeginTransactionAsync();
             await LockKeyAsync(info);
             user = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
@@ -92,12 +90,10 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
                 if (user != null)
                 {
                     if (info.LoginProvider != "Google") return new(false, false, Collision);
-                    // Cùng khóa với đặt mật khẩu: đọc lại sau khóa để chỉ nhận tài khoản còn chưa xác minh.
                     await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {user.Id}");
                     await db.Entry(user).ReloadAsync();
                     if (user.IsGuest || user.EmailConfirmed) return new(false, false, Collision);
                     user.EmailConfirmed = true;
-                    // Lần đồng ý cũ là của người gõ form đăng ký, có thể không phải chủ email: hỏi lại chủ thật (C2).
                     user.PolicyAcceptedAt = null; user.PolicyVersion = null;
                     Check(await users.UpdateAsync(user));
                     if (await users.HasPasswordAsync(user)) Check(await users.RemovePasswordAsync(user));
@@ -120,7 +116,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
             }
             await tx.CommitAsync();
         }
-        // Bootstrap cũng áp cho email tạo sau khi server đã khởi động.
         if (!user.IsGuest && (config.GetSection("Admin:Emails").Get<string[]>() ?? [])
             .Any(e => users.NormalizeEmail(e.Trim()) == user.NormalizedEmail))
         {
@@ -137,7 +132,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
             await TwoFactorService.BeginAsync(signIn, user, false, returnUrl, clock.GetUtcNow());
             return new(false, false, RequiresTwoFactor: true);
         }
-        // Provider không phải yếu tố thứ hai: tuyệt đối không gắn amr=mfa.
         return await login.CompleteAsync(user, false, guests, user.SecurityStamp, verifiedMethod: null);
     }
 
@@ -147,7 +141,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         var user = await users.FindByIdAsync(userId) ?? throw new ForbiddenException();
         await db.Entry(user).ReloadAsync();
         if (user.IsGuest || !user.EmailConfirmed || await users.IsLockedOutAsync(user)) throw new ForbiddenException();
-        // Callback phải còn đúng phiên đã đăng nhập; chống đổi stamp trong lúc đang ở provider.
         if (signIn.Context.User.FindFirstValue(ClaimTypes.NameIdentifier) != user.Id
             || signIn.Context.User.FindFirstValue(signIn.Options.ClaimsIdentity.SecurityStampClaimType) != user.SecurityStamp)
             throw new ForbiddenException();
@@ -157,7 +150,7 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx)
     {
         if (await twoFactor.ReauthenticateAsync(user, password, code)) return;
-        await tx.CommitAsync(); // Giữ bộ đếm xác nhận sai.
+        await tx.CommitAsync();
         throw new BusinessException("Không xác nhận được danh tính. Kiểm tra mật khẩu hoặc mã xác thực 2 lớp hiện tại.");
     }
 
@@ -168,7 +161,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         var user = await LockUserAsync(userId);
         await ReauthenticateAsync(user, password, code, tx);
         var properties = signIn.ConfigureExternalAuthenticationProperties(provider, callbackUrl, user.Id);
-        // Các giá trị này đi trong state/cookie do handler bảo vệ, không tin query string callback.
         properties.Items[LinkStamp] = user.SecurityStamp;
         properties.Items[LinkUntil] = clock.GetUtcNow().AddMinutes(10).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         await tx.CommitAsync();
@@ -185,8 +177,6 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
             || !props.Items.TryGetValue(LinkUntil, out var expiry)
             || !long.TryParse(expiry, out var until) || until < clock.GetUtcNow().ToUnixTimeSeconds())
             throw new BusinessException("Đã hết thời gian liên kết cách đăng nhập. Hãy xác nhận lại danh tính.");
-        // S2: tài khoản không mật khẩu/không 2FA — kiểm lại "đăng nhập trong 10 phút" ở callback để thời gian ở trang
-        // provider không kéo dài cửa sổ. Nhánh này ném BusinessException khi quá hạn, không cộng bộ đếm sai.
         if (!await users.HasPasswordAsync(user) && !user.TwoFactorEnabled)
             await twoFactor.ReauthenticateAsync(user, null, null);
         await LockKeyAsync(info);
@@ -195,7 +185,7 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
             : "Tài khoản Google/Microsoft này đã nối với tài khoản khác.");
         Check(await users.AddLoginAsync(user, info));
         Check(await users.UpdateSecurityStampAsync(user));
-        db.Audit?.Add(AuditAction.ExternalLinked, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ExternalLinked, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyAsync(user, "Đã nối với " + info.LoginProvider, accountUrl);
@@ -212,7 +202,7 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         Check(await users.RemoveLoginAsync(user, provider, providerKey));
         if (provider == "Google") AvatarService.Clear(user, clock.GetUtcNow().UtcDateTime);
         Check(await users.UpdateSecurityStampAsync(user));
-        db.Audit?.Add(AuditAction.ExternalRemoved, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ExternalRemoved, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyAsync(user, "Đã gỡ liên kết " + provider, accountUrl);
@@ -224,7 +214,7 @@ public class ExternalLoginService(AppDbContext db, UserManager<ApplicationUser> 
         if (await users.HasPasswordAsync(user)) throw new BusinessException("Tài khoản đã có mật khẩu.");
         await ReauthenticateAsync(user, password, code, tx);
         Check(await users.AddPasswordAsync(user, newPassword ?? ""));
-        db.Audit?.Add(AuditAction.PasswordSet, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.PasswordSet, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyAsync(user, "Đã đặt mật khẩu", accountUrl);

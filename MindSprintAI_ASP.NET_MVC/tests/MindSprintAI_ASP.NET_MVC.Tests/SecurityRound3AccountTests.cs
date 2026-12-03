@@ -36,7 +36,6 @@ public class SecurityRound3AccountPureTests
         Assert.True(Validator.TryValidateObject(model, new ValidationContext(model), [], true));
         Assert.Null(typeof(RegisterModel).GetProperty("Password"));
         Assert.Null(typeof(RegisterModel).GetProperty("ConfirmPassword"));
-        // Pháp lý C1: thêm đúng 2 ô đồng ý, vẫn không có mật khẩu.
         Assert.Equal(new[] { "AcceptPrivacy", "AcceptTerms", "DisplayName", "Email" }, typeof(RegisterModel).GetProperties().Select(p => p.Name).Order());
     }
 
@@ -54,7 +53,7 @@ public class SecurityRound3AccountPureTests
     [InlineData("valid"), InlineData("wrong"), InlineData("expired"), InlineData("used"), InlineData("other-user"), InlineData("missing-user"), InlineData("malformed-code")]
     public async Task T1_GetKiemTokenIdentityThatVaKhongDoiTaiKhoan(string state)
     {
-        using var db = DatabaseFixture.NewContext(); // Chỉ tạo context; store dưới đây không truy cập SQL.
+        using var db = DatabaseFixture.NewContext();
         var services = new ServiceCollection();
         services.AddLogging(); services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddSingleton(db);
@@ -129,7 +128,6 @@ public class SecurityRound3AccountPureTests
         var sources = new List<EndpointDataSource>();
         builder.Services.AddSingleton<EndpointDataSource>(_ => new CompositeEndpointDataSource(sources));
         await using var app = builder.Build(); app.MapDefaultControllerRoute();
-        // Gắn tuyến cho LinkGenerator mà không khởi động máy chủ HTTP.
         sources.AddRange(((IEndpointRouteBuilder)app).DataSources);
         using var scope = app.Services.CreateScope();
         var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
@@ -148,7 +146,6 @@ public class SecurityRound3AccountPureTests
         return WebUtility.HtmlDecode(writer.ToString());
     }
 
-    // Dùng token provider thật với thuộc tính người dùng thật; FindById không cần database cho các ca GET.
     private sealed class TokenOnlyStore(AppDbContext db) : UserStore<ApplicationUser, IdentityRole, AppDbContext>(db)
     {
         public ApplicationUser User { get; } = new() { Id = "owner", Email = "owner@example.vn", SecurityStamp = Guid.NewGuid().ToString() };

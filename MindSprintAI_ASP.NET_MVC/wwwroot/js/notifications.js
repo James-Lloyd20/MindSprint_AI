@@ -1,4 +1,3 @@
-// (14) SignalR chỉ báo có thay đổi; dữ liệu luôn lấy lại qua endpoint kiểm chủ thông báo.
 (() => {
     const badge = document.getElementById('notification-unread');
     if (!badge || typeof signalR === 'undefined') return;
@@ -11,7 +10,7 @@
             badge.textContent = String(data.unread);
             badge.setAttribute('aria-label', data.unread + ' thông báo chưa đọc');
             document.getElementById('notification-bell').setAttribute('aria-label', 'Thông báo, ' + data.unread + ' chưa đọc');
-        } catch { /* Lần tải trang/kết nối lại vẫn đọc số lưu trong DB. */ }
+        } catch { }
     }
     const connection = new signalR.HubConnectionBuilder().withUrl('/hubs/learn').withAutomaticReconnect().build();
     connection.on('notification', refresh);

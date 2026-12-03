@@ -1,4 +1,3 @@
-// (F4) trang máy xin chuyển chỉ đọc quyết định của lượt thuộc chính người đang dùng.
 (() => {
     const root = document.getElementById('device-change');
     if (!root) return;
@@ -14,7 +13,7 @@
                 const cancel = root.querySelector('form[action*="CancelDeviceChange"]');
                 if (cancel && state.status !== 'Pending') { location.reload(); return; }
             }
-        } catch { /* hỏi lại khi có mạng */ }
+        } catch { }
         if (!stopped) timer = setTimeout(poll, 2000);
     }
     poll();

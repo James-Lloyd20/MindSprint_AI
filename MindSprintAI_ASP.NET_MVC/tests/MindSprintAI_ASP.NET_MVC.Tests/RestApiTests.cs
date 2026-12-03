@@ -11,7 +11,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// REST API v1 (người dùng chốt mức A, 03/12/2026): lỗi theo ProblemDetails, phân trang/tìm kiếm, và gọi đúng service.
 public class RestApiPureTests
 {
     private sealed class Probe : ApiBase
@@ -22,8 +21,8 @@ public class RestApiPureTests
 
     [Theory]
     [InlineData(45, 2, 20, 20, 21, 3)]
-    [InlineData(45, 9, 20, 5, 41, 3)]      // trang quá lớn → trang cuối
-    [InlineData(5, 1, 500, 5, 1, 1)]       // pageSize bị kẹp ở 100
+    [InlineData(45, 9, 20, 5, 41, 3)]
+    [InlineData(5, 1, 500, 5, 1, 1)]
     [InlineData(0, 1, 20, 0, 0, 1)]
     public void PhanTrang_KepTrangVaKichThuoc(int count, int page, int size, int items, int first, int pages)
     {
@@ -71,7 +70,7 @@ public class RestApiPureTests
         var ctx = Context(new BusinessException("Lỗi form"), api: false);
         ctx.HttpContext.Request.Headers.Accept = "application/json";
         new BusinessExceptionFilter(new TempDataDictionaryFactory(new SessionStateTempDataProvider(null!))).OnException(ctx);
-        Assert.IsType<BadRequestObjectResult>(ctx.Result); // trang web vẫn nhận {error} như cũ
+        Assert.IsType<BadRequestObjectResult>(ctx.Result);
     }
 }
 

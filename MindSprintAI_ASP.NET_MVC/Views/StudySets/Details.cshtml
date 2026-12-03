@@ -9,8 +9,6 @@
     var canAssign = Model.HiddenByAdminAt == null;
     string Points(Quiz q) => q.Questions.Where(x => !SurveyRules.IsSurvey(x.Type)).Sum(x => x.Points).ToString("0.##");
 }
-@* Trang bộ học (người dùng góp ý 18/11): mỗi quiz, bộ thẻ, văn bản nguồn là một mục riêng có nút thao tác ngay trên mục
-   (sửa, nhập Excel, giao bài); câu hỏi chỉ mở khi bấm "Xem câu hỏi". Trước đây cả trang đổ hết câu hỏi của mọi quiz. *@
 <div class="c-study-details">
 <a class="btn btn-sm b-back" asp-action="Index"><icon name="chevron-right" class="b-back-icon" />Quay lại Thư viện</a>
 <header class="learn-head">

@@ -12,7 +12,6 @@
         });
         openHash();
         window.addEventListener('hashchange', openHash);
-        // The shared regrade partial is outside this page's edit scope.
         document.querySelectorAll('#pane-cham-lai form').forEach(form => {
             form.action = form.action.split('#')[0] + '#cham-lai';
         });
@@ -36,6 +35,5 @@
         preview.hidden = true;
         if (fallback) fallback.hidden = false;
     }
-    // QR lớn trong popup do js/qr-popup.js vẽ.
     modal.addEventListener('hidden.bs.modal', () => setTimeout(() => small.focus(), 0));
 })();

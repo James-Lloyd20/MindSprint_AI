@@ -19,7 +19,6 @@
             }
             @if (ViewData["GuestNameRequired"] is true || ViewData["GuestConsentRequired"] is true)
             {
-                @* Pháp lý C3: khách mới và khách cũ vào bài mới đều tick lại (giảng viên của bài này là người khác). *@
                 <input type="hidden" name="acceptPolicyShown" value="true" />
                 <div class="consent-check mb-3">
                     <input id="guest-accept" name="acceptPolicy" type="checkbox" value="true" class="form-check-input" required />

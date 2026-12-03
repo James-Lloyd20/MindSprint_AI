@@ -26,7 +26,6 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
         switch (kind)
         {
             case ReminderKind.SrsDue:
-                // (D5c) worker tạo sau 07:00 VN; tổng hợp trên SQL trước khi lấy trang hữu hạn.
                 var date = VnTime.Date(now);
                 var target = date.Year * 10000L + date.Month * 100 + date.Day;
                 var srs = new SrsDueService(db, clock);
@@ -39,7 +38,6 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
                     select new ReminderCandidate { UserId = u.Id, TargetId = target,
                         Text = "Hôm nay bạn có " + count.Count + " thẻ đến hạn ôn", Url = "/StudySets" };
             case ReminderKind.Due:
-                // (N1) gồm người chưa mở bài (chưa có Participant), theo cùng chính sách giao bài.
                 var due = db.Assignments.Where(a => a.Status == AssignmentStatus.Open && a.DueAt != null && a.DueAt > now
                     && a.DueAt <= tomorrow && (a.ClassroomId == null || a.Classroom!.DeletedAt == null));
                 return (from a in due
@@ -83,12 +81,10 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
 
     public async Task<int> RunAsync(CancellationToken cancellationToken = default)
     {
-        var processed = 0; // (NK1) Số thông báo tạo mới + nhóm email đã xét.
-        // (T8) xóa theo tập hợp, chạy lại an toàn; đồng thời thu hồi các phiên quá 180 ngày.
+        var processed = 0;
         var cutoff = Now.AddDays(-180);
         await db.KnownDevices.Where(d => d.LastSeenAt < cutoff).ExecuteDeleteAsync(cancellationToken);
         await invitations.ExpireAsync(); await transfers.ExpireLegacyAsync();
-        // (L3) chỉ duyệt nhóm có lời mời chưa báo và email đã xác minh, không tải toàn bộ users.
         var recipients = await (from i in db.Invitations.Where(i => i.Status == InvitationStatus.Pending && i.ExpiresAt > Now && i.RecipientNotifiedAt == null
                                    && i.Classroom.DeletedAt == null)
             from u in db.Users.Where(u => !u.IsGuest && u.EmailConfirmed && u.Email != null && u.Email.ToUpper() == i.NormalizedEmail)
@@ -108,7 +104,6 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
                         .OrderBy(c => c.TargetId).ThenBy(c => c.UserId).Take(200).ToListAsync(cancellationToken);
                     foreach (var item in items)
                     {
-                        // (D5c) khóa duy nhất (user, kind, ngày VN), đặt đã email và vẫn loại khỏi mọi truy vấn digest.
                         db.Reminders.Add(new() { UserId = item.UserId, Kind = kind, TargetId = item.TargetId, Text = item.Text, Url = item.Url,
                             CreatedAt = Now, EmailedAt = kind == ReminderKind.SrsDue ? Now : null });
                         await notifications.AddAsync(item.UserId, NotificationType.Reminder, new(item.Text, item.Url));
@@ -122,7 +117,6 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
         }
 
         var today = Now.AddHours(7).Date;
-        // (N4–N6) lọc trên SQL trước Take, khóa/opt-out không chiếm chỗ các tài khoản khác.
         string? after = null;
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -169,10 +163,8 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
                     after = page[^1].Id;
                 }
             }
-            // (D5) thẻ SRS không kích hoạt digest và không xuất hiện trong nội dung email.
             if (items.Count == 0) return;
             address = user.Email!;
-            // (N4) đặt chỗ trước khi enqueue: crash/gửi lỗi không tạo email thứ hai cùng ngày.
             db.ReminderDigests.Add(new() { UserId = userId, VietnamDate = today });
             await db.SaveChangesAsync(cancellationToken); await tx.CommitAsync(cancellationToken);
         }
@@ -191,7 +183,7 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
 
     public async Task SetEmailEnabledAsync(string userId, bool enabled)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(); // (NK3)
+        await using var tx = await db.Database.BeginTransactionAsync();
         if (await db.Users.Where(u => u.Id == userId && !u.IsGuest).ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailRemindersEnabled, enabled)) != 1)
             throw new ForbiddenException();
         db.Audit?.Add(AuditAction.NotificationSettingsChanged, "User", userId, userId);
@@ -200,8 +192,7 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
 
     public async Task SetSrsBellEnabledAsync(string userId, bool enabled)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(); // (NK3)
-        // (D5c) không thay đổi tùy chọn email.
+        await using var tx = await db.Database.BeginTransactionAsync();
         if (await db.Users.Where(u => u.Id == userId && !u.IsGuest).ExecuteUpdateAsync(s => s.SetProperty(u => u.SrsBellEnabled, enabled)) != 1)
             throw new ForbiddenException();
         db.Audit?.Add(AuditAction.NotificationSettingsChanged, "User", userId, userId);
@@ -210,8 +201,7 @@ public class ReminderService(AppDbContext db, TimeProvider clock, NotificationSe
 
     public async Task SetLecturerBellEnabledAsync(string userId, NotificationType type, bool enabled)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(); // (NK3)
-        // (F11, 38A) mọi tài khoản không phải khách đều có thể chuyển sang chế độ GV.
+        await using var tx = await db.Database.BeginTransactionAsync();
         var users = db.Users.Where(u => u.Id == userId && !u.IsGuest);
         var count = type switch
         {
@@ -232,7 +222,7 @@ public sealed class ReminderWorker(IServiceScopeFactory scopes, TimeProvider clo
         var minutes = Math.Clamp(config.GetValue("Reminders:IntervalMinutes", 15), 1, 1440);
         while (!stoppingToken.IsCancellationRequested)
         {
-            using var run = new WorkerRun(logger, nameof(ReminderWorker)); // (NK1)
+            using var run = new WorkerRun(logger, nameof(ReminderWorker));
             try
             {
                 using var scope = scopes.CreateScope();

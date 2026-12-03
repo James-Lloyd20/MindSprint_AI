@@ -27,7 +27,6 @@ public sealed class LearnConnectionService(AppDbContext db, AttemptService attem
             await attempts.NotifyLiveChangesAsync();
             throw new BusinessException("Lượt này đã kết thúc.");
         }
-        // (69, B4a) cùng khóa hàng với chuyển máy/ngắt kết nối để không ghi đè trạng thái mới.
         tracker.Add(connectionId, a.Id, deviceId!);
         try
         {
@@ -72,7 +71,6 @@ public sealed class LearnConnectionService(AppDbContext db, AttemptService attem
         await AttemptLock.LearnerAsync(db, header.AssignmentId, header.UserId);
         await AttemptLock.ParticipantAsync(db, header.ParticipantId);
         var attempt = await AttemptLock.LoadAsync(db, tracked.AttemptId);
-        // Đọc người làm trước khi khóa: khách vừa gộp vào tài khoản thì lượt đã sang người khác → thả khóa, đọc lại (13/11/2026).
         if (attempt.ParticipantId != header.ParticipantId) { await tx.RollbackAsync(); await tx.DisposeAsync(); if (retry) await DisconnectAsync(connectionId, false); return; }
         var now = clock.GetUtcNow().UtcDateTime;
         AttemptRules.ExpireIfDue(attempt, attempt.Participant, now);
@@ -88,7 +86,6 @@ public sealed class LearnConnectionService(AppDbContext db, AttemptService attem
         await notifier.LecturersAsync(header.AssignmentId, 31);
     }
 
-    // (69) kết nối trước lần khởi động này đều đã mất; không chạm lượt đã chốt.
     public static async Task<int> ResetDisconnectedAsync(AppDbContext db, DateTime now)
     {
         var ids = await db.Attempts.Where(a => (a.Status == AttemptStatus.InProgress || a.Status == AttemptStatus.Paused)
@@ -102,11 +99,11 @@ public sealed class LearnConnectionService(AppDbContext db, AttemptService attem
             await AttemptLock.LearnerAsync(db, id.AssignmentId, id.UserId);
             await AttemptLock.ParticipantAsync(db, id.ParticipantId);
             var a = await AttemptLock.LoadAsync(db, id.Id);
-            if (a.ParticipantId != id.ParticipantId) { await tx.RollbackAsync(); continue; } // lượt vừa đổi người làm (gộp khách)
+            if (a.ParticipantId != id.ParticipantId) { await tx.RollbackAsync(); continue; }
             if (AttemptRules.IsOpen(a))
             {
                 AttemptRules.ExpireIfDue(a, a.Participant, now);
-                QuestionTimerRules.Pause(a, now); // (59) khởi động lại không để giờ Ôn tập chạy ngầm.
+                QuestionTimerRules.Pause(a, now);
                 if (a.DisconnectedAt == null) { a.DisconnectedAt = now; count++; }
                 await db.SaveChangesAsync();
             }

@@ -153,7 +153,6 @@ public class Tang7ePureTests
         Assert.Throws<BusinessException>(() => AssignmentService.ApplyDeviceSettings(a, true, false, 3));
     }
 
-
     [Fact]
     public async Task H3_LiveModelHienTongSoLanDangRoiVaKhongLoDuLieuMay()
     {
@@ -197,7 +196,6 @@ public class Tang7ePureTests
     [Fact]
     public async Task G0_QuetChuNguoiDungTrongTrangMoiVaThongBaoMoi()
     {
-        // (G0, 7f) mở rộng tới mọi view/partial, email/chuông, lỗi nghiệp vụ, TempData, DisplayText và JS.
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
         var violations = PlainLanguageAudit.Violations(root);
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
@@ -214,7 +212,6 @@ public class Tang7ePureTests
             await Tang4ViewTests.Render("Assignments", "_DeviceChange", new DeviceChangeCard(1, 1, null, DeviceHintRules.Note("a", null, "n", "a", null, "n"))),
             ScreenMonitoringRules.Banner(12, 1, 3)!
         };
-        // Phần nguồn vị trí theo giấy phép 7c giữ nguyên; quét toàn bộ câu cảnh báo mới dùng cho cả email/chuông.
         texts.Add(NewDeviceService.AlertText("Chrome trên Windows", DateTime.UtcNow, "192.168.1.2", "Hà Nội", false));
         var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../Services/AttemptDeviceChanges.cs"));
         texts.AddRange(Regex.Matches(source, "BellLecturersAsync\\(a, NotificationType\\.[A-Za-z]+, \"([^\"]+)\"").Select(m => m.Groups[1].Value));
@@ -276,7 +273,6 @@ public class Tang7eTests
     public async Task F2_KhoaChiTaoMotYeuCauKhongDoiMayVaTuHuyDuoc()
     {
         using var h = new Harness(); var (s, a) = await Start(h); var old = a.ActiveDeviceId; var deadline = a.DeadlineAt;
-        // (F11) test chuông cũ phải chọn nhận, mặc định mới là tắt.
         (await h.Db.Users.FindAsync(s.Lecturer))!.DeviceChangeBellEnabled = true; await h.Db.SaveChangesAsync();
         h.Device.Id = "new-machine";
         await h.Attempts.TakeoverAsync(a.Id, s.Student, "hết pin", new("new-light", "new-full", "192.168.1.0/24"));
@@ -442,7 +438,6 @@ public class Tang7eTests
         Assert.Empty(a.ScreenLeaves);
     }
 
-    // Lối nhanh cho tín hiệu "vẫn đang làm" (13/11/2026, sau thử tải 650 khách): chỉ ghi "lần cuối thấy" khi không có gì phải xử lý.
     [Fact]
     public async Task H2_LoiNhanhChiGhiLanCuoiThayVaKhongTaoRoiManHinh()
     {
@@ -462,7 +457,7 @@ public class Tang7eTests
     {
         using var h = new Harness(); var (s, a) = await Start(h, false, true);
         await h.Attempts.ScreenEventAsync(a.Id, s.Student, "end");
-        h.Clock.UtcNow = h.Clock.UtcNow.AddSeconds(50); // tín hiệu kế tiếp đến muộn: lối nhanh phải nhường lối đầy đủ
+        h.Clock.UtcNow = h.Clock.UtcNow.AddSeconds(50);
         await h.Attempts.ScreenEventAsync(a.Id, s.Student, "end");
         using var fresh = new Harness();
         Assert.Single(await fresh.Db.ScreenLeaves.Where(l => l.AttemptId == a.Id && l.Kind == ScreenLeaveKind.SignalLoss).ToListAsync());
@@ -471,7 +466,6 @@ public class Tang7eTests
     [Fact]
     public async Task H2_LanRoiDaTinhMaChuaChuongHayChuaTuNopThiKhongDiLoiNhanh()
     {
-        // Tài khoản 2 rà 14/11/2026: GV duyệt chuyển máy đóng lần rời (đã tính) mà không chạy chuông/tự nộp.
         using var h = new Harness(); var (s, a) = await Start(h, false, true);
         await using (var db = DatabaseFixture.NewContext())
         {
@@ -513,8 +507,7 @@ public class Tang7eTests
         using var fresh = new Harness();
         var leaves = await fresh.Db.ScreenLeaves.Where(l => l.AttemptId == a.Id && l.ReportedOffline).OrderBy(l => l.Kind).ToListAsync();
         Assert.Equal(h.Clock.UtcNow.AddSeconds(-50), leaves[0].StartedAt); Assert.Equal(20, leaves[0].DurationSeconds);
-        Assert.Equal(lastSeen, leaves[1].StartedAt); Assert.Equal(h.Clock.UtcNow, leaves[1].EndedAt); // giờ máy học viên bị kẹp
-        // (H11) mất tín hiệu tính từ tín hiệu cuối, không bỏ 45 giây đầu.
+        Assert.Equal(lastSeen, leaves[1].StartedAt); Assert.Equal(h.Clock.UtcNow, leaves[1].EndedAt);
         var loss = await fresh.Db.ScreenLeaves.SingleAsync(l => l.AttemptId == a.Id && l.Kind == ScreenLeaveKind.SignalLoss);
         Assert.Equal(60, loss.DurationSeconds);
         var summary = ScreenMonitoringRules.Summary(await fresh.Db.Attempts.Include(x => x.ScreenLeaves).SingleAsync(x => x.Id == a.Id), h.Clock.UtcNow);
@@ -527,7 +520,7 @@ public class Tang7eTests
         using var h = new Harness(); var (s, a) = await Start(h, false, true, limit: 1);
         h.Clock.UtcNow = h.Clock.UtcNow.AddSeconds(30);
         var reply = await h.Attempts.ScreenEventAsync(a.Id, s.Student, "offline", offline: [new(ScreenLeaveKind.Hidden, 20, null)]);
-        Assert.True(reply.Ended); // đang ở ngoài 20 giây đã đủ 2 giây → lần thứ 1 = N
+        Assert.True(reply.Ended);
         using var fresh = new Harness();
         Assert.Equal(AttemptEndReason.ScreenLeaveLimit, (await fresh.Db.Attempts.SingleAsync(x => x.Id == a.Id)).EndReason);
     }
@@ -556,7 +549,6 @@ public class Tang7eTests
     public async Task H3_ChuongLanDauVaLiveCoTongDangRoi()
     {
         using var h = new Harness(); var (s, a) = await Start(h, false, true);
-        // (F11) giữ test H3 chỉ báo lần đầu với GV đã bật chuông.
         (await h.Db.Users.FindAsync(s.Lecturer))!.ScreenLeaveBellEnabled = true; await h.Db.SaveChangesAsync();
         for (var i = 0; i < 2; i++)
         {
@@ -574,7 +566,6 @@ public class Tang7eTests
     {
         using var h = new Harness(); var (s, a) = await Start(h, false, true, 2);
         s.Assignment.Mode = AssignmentMode.Test; s.Assignment.TestStartedAt = h.Clock.UtcNow; s.Assignment.TestEndsAt = a.DeadlineAt;
-        // Câu một đáp án không có nháp chờ chấm (chỉ nhiều đáp án/điền mới chấm nháp khi kết thúc): hết giờ và H8 đều để 0 lần trả lời.
         var q = a.Questions[0]; q.DraftJson = JsonSerializer.Serialize(new { Selected = new[] { q.Question.Options.Single(o => o.IsCorrect).Id } }); await h.Db.SaveChangesAsync();
         for (var i = 0; i < 2; i++)
         {

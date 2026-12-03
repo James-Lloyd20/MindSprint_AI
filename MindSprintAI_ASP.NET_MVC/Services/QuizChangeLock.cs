@@ -6,7 +6,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 internal static class QuizChangeLock
 {
-    // (C3) khóa logic không khóa đọc quiz: tránh vòng chờ với học viên đang giữ khóa bài giao.
     internal static Task AcquireAsync(AppDbContext db, int quizId) => db.Database.ExecuteSqlInterpolatedAsync(
         $"DECLARE @result int; EXEC @result = sp_getapplock @Resource = {"quiz-edit-" + quizId}, @LockMode = 'Exclusive', @LockOwner = 'Transaction'; IF @result < 0 THROW 50000, N'Không lấy được khóa quiz, hãy thử lại.', 1;");
 

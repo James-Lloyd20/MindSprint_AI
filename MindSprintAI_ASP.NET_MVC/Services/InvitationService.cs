@@ -17,13 +17,12 @@ public class EmailLinks(IConfiguration config, IHttpContextAccessor accessor)
     }
 }
 
-// Email/xác minh để trang nói rõ vì sao danh sách trống (lời mời chỉ hiện với đúng email đã xác minh).
 public record InvitationPage(List<Invitation> Received, List<Invitation> Sent, string? Email = null, bool EmailConfirmed = true);
 
 public class InvitationService(AppDbContext db, TimeProvider clock, NotificationService notifications,
     IEmailSender email, EmailLinks links)
 {
-    public const string SentMessage = "Đã gửi lời mời tới email này."; // (L4)
+    public const string SentMessage = "Đã gửi lời mời tới email này.";
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     public static string Normalize(string value) => value.Trim().ToUpperInvariant();
 
@@ -50,7 +49,7 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
                 await db.SaveChangesAsync(); row.MemberId = member.Id;
                 await NotifyRecipientAsync(row, recipient);
             }
-            db.Audit?.Add(AuditAction.AssistantInvited, "Classroom", classroomId, inviterId); // (NK3)
+            db.Audit?.Add(AuditAction.AssistantInvited, "Classroom", classroomId, inviterId);
             await db.SaveChangesAsync(); await tx.CommitAsync();
         }
         await AfterInviteAsync(row);
@@ -59,7 +58,6 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
     internal Task<ApplicationUser?> FindRecipientAsync(string normalized) => db.Users.SingleOrDefaultAsync(u => !u.IsGuest
         && u.Email != null && u.Email.ToUpper() == normalized);
 
-    // Bên gọi đã khóa lớp và mở giao dịch; sổ lời mời cũng là bộ đếm email (L6).
     internal async Task<Invitation> CreateAsync(int classroomId, string address, string inviterId, InvitationKind kind, bool stays)
     {
         address = (address ?? "").Trim();
@@ -87,7 +85,6 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
         await notifications.PushAsync(new[] { row.InviterId, row.TransferFromUserId, row.RecipientNotifiedAt != null ? row.RecipientId : null }.OfType<string>().ToArray());
         var room = await db.Classrooms.Where(c => c.Id == row.ClassroomId).Select(c => c.Name).SingleAsync();
         var inviter = await db.Users.Where(u => u.Id == row.InviterId).Select(u => u.DisplayName).SingleAsync();
-        // (L5) link chỉ dẫn tới trang đăng nhập/lời mời và đăng ký, không mã/token.
         await email.SendAsync(row.Email, $"Lời mời {Brand.Name}",
             $"<p>{WebUtility.HtmlEncode(inviter)} mời bạn {(row.Kind == InvitationKind.Assistant ? "làm giảng viên phụ" : "nhận chuyển lớp")} lớp {WebUtility.HtmlEncode(room)}.</p>"
             + $"<p>Hạn: {VnTime.Format(row.ExpiresAt)} (giờ Việt Nam).</p><p><a href=\"{WebUtility.HtmlEncode(links.To("/Invitations"))}\">Xem lời mời</a> · "
@@ -151,7 +148,6 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
         await db.Entry(row).ReloadAsync(); return row;
     }
 
-    // Người có đường dẫn lời mời nhưng đăng nhập sai tài khoản: nói cách xử lý, không lộ email được mời.
     public const string WrongRecipient = "Lời mời này gửi tới một email khác với tài khoản bạn đang đăng nhập, hoặc email của bạn chưa được xác minh. Hãy đăng nhập đúng tài khoản có email được mời (đã xác minh) rồi mở lại lời mời.";
 
     internal async Task EnsureRecipientAsync(Invitation row, string userId)
@@ -193,7 +189,7 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
         }
         if (accept)
         {
-            await EnsureMainAsync(row.ClassroomId, row.InviterId); // (L4) kiểm lại lúc nhận.
+            await EnsureMainAsync(row.ClassroomId, row.InviterId);
             await AccountLockState.EnsureAllowedAsync(db, userId, Now);
             await CheckAssistantAsync(row, userId);
             var member = await db.ClassMembers.SingleOrDefaultAsync(m => m.ClassroomId == row.ClassroomId && m.UserId == userId);
@@ -204,7 +200,7 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
             await db.SaveChangesAsync(); row.MemberId = member.Id;
         }
         await FinishAsync(row, accept ? InvitationStatus.Accepted : InvitationStatus.Declined);
-        db.Audit?.Add(accept ? AuditAction.AssistantAccepted : AuditAction.AssistantDeclined, "Invitation", id, userId); // (NK3)
+        db.Audit?.Add(accept ? AuditAction.AssistantAccepted : AuditAction.AssistantDeclined, "Invitation", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await AfterFinishAsync(row);
     }
 
@@ -219,7 +215,7 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
         var row = await LoadAsync(id);
         if (row.Status != InvitationStatus.Pending) throw new BusinessException("Lời mời đã được xử lý.");
         await FinishAsync(row, row.ExpiresAt <= Now ? InvitationStatus.Expired : InvitationStatus.Revoked);
-        db.Audit?.Add(AuditAction.InvitationRevoked, "Invitation", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.InvitationRevoked, "Invitation", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await AfterFinishAsync(row);
     }
 
@@ -254,7 +250,7 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
     internal async Task AfterFinishAsync(Invitation row)
     {
         await notifications.PushAsync(new[] { row.InviterId, row.TransferFromUserId, row.RecipientId }.OfType<string>().ToArray());
-        if (row.Status is not (InvitationStatus.Accepted or InvitationStatus.Declined or InvitationStatus.Expired)) return; // (L7) thu hồi không email.
+        if (row.Status is not (InvitationStatus.Accepted or InvitationStatus.Declined or InvitationStatus.Expired)) return;
         var inviter = await db.Users.AsNoTracking().SingleAsync(u => u.Id == row.InviterId);
         var name = await db.Classrooms.Where(c => c.Id == row.ClassroomId).Select(c => c.Name).SingleAsync();
         if (inviter.Email != null) await email.SendAsync(inviter.Email, $"Lời mời {StatusText(row.Status)} · {Brand.Name}",
@@ -281,7 +277,6 @@ public class InvitationService(AppDbContext db, TimeProvider clock, Notification
         {
             var header = await db.Invitations.AsNoTracking().SingleAsync(i => i.Id == id);
             await using var tx = await db.Database.BeginTransactionAsync();
-            // Lớp đã xóa vẫn phải kết thúc lời mời; chỉ khóa hàng, không yêu cầu lớp còn hoạt động.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [Classrooms] WITH (UPDLOCK, HOLDLOCK) WHERE [Id]={header.ClassroomId}");
             var row = await LoadAsync(id);
             if (row.Status != InvitationStatus.Pending || row.ExpiresAt > Now) continue;

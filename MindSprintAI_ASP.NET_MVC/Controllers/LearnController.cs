@@ -6,12 +6,9 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Controllers;
 
-// Phía học viên: danh sách bài, làm bài, xem lại.
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public class LearnController(AssignmentService assignments, AttemptService attempts, ClassroomService classrooms, RetakeService retakes, SurveyService surveys, DeviceSignalService? deviceSignals = null) : AppController
 {
-    // Trang Luyện tập 3 tab (người dùng chọn 15/11): mở trang mà không còn bài cần làm thì vào thẳng tab Trắc nghiệm & Tự luận;
-    // bấm tab "Bài được giao" (tab=assigned) thì luôn ở lại đây.
     public async Task<IActionResult> Index(string? tab = null)
     {
         var participations = await attempts.ListMyParticipationsAsync(UserId);
@@ -28,7 +25,6 @@ public class LearnController(AssignmentService assignments, AttemptService attem
     public async Task<IActionResult> Assignment(int id, [FromServices] RankingService? ranking = null)
     {
         var model = await attempts.GetAssignmentPageAsync(id, UserId);
-        // Xếp hạng bài này (17/11): khách chưa có lượt thì không có bảng, trang vẫn mở bình thường.
         if (ranking != null && !model.IsWaiting)
             try { ViewData["Ranking"] = await ranking.ForAssignmentAsync(id, UserId); } catch (ForbiddenException) { }
         return View(model.IsWaiting ? "Waiting" : "Assignment", model);
@@ -105,7 +101,6 @@ public class LearnController(AssignmentService assignments, AttemptService attem
         if (request.QuestionVersion == null) throw new BusinessException("Hãy tải lại bài để nhận bản câu hỏi mới.");
         var result = await attempts.AnswerAsync(id, request.AttemptQuestionId, request.ClientRequestId, request.Selected ?? [], UserId, request.Blanks, request.Value, request.QuestionVersion);
         var state = await attempts.GetStateAsync(id, UserId);
-        // (63) thêm hạn dự phòng, vẫn giữ bộ lọc phản hồi Kiểm tra không có đáp án.
         var data = JsonSerializer.SerializeToNode(result, new JsonSerializerOptions(JsonSerializerDefaults.Web))!.AsObject();
         data["deadlineAt"] = JsonSerializer.SerializeToNode(state.DeadlineAt);
         data["time"] = state.Time;
@@ -156,7 +151,6 @@ public class LearnController(AssignmentService assignments, AttemptService attem
         ScreenLeaveKind[]? offlineKind, int[]? offlineAgo, int[]? offlineSeconds)
     {
         if (!ModelState.IsValid) throw new BusinessException("Thông tin theo dõi không hợp lệ.");
-        // (H10) offlineSeconds = -1: lúc báo vẫn đang ở ngoài màn hình.
         List<OfflineLeave>? offline = null;
         if (offlineKind is { Length: > 0 })
         {

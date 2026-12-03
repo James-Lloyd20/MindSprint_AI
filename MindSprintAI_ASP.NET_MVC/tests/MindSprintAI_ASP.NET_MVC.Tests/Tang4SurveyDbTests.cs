@@ -24,7 +24,7 @@ public class Tang4SurveyDbTests
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetForLearnerAsync(s.Assignment.Id, s.Student));
         var first = await Tang4DbTests.Attempts(h).StartAsync(s.Assignment.Id, s.Student);
         await service.PublishAsync(s.Assignment.Id, true, s.Lecturer);
-        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetForLearnerAsync(s.Assignment.Id, s.Student)); // chưa kết thúc
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetForLearnerAsync(s.Assignment.Id, s.Student));
         foreach (var q in first.Questions) await Tang4DbTests.Answer(h, first, q, s.Student);
         await Tang4DbTests.Attempts(h).FinishAsync(first.Id, s.Student);
         var low = await service.GetForLearnerAsync(s.Assignment.Id, s.Student);
@@ -50,7 +50,6 @@ public class Tang4SurveyDbTests
         var other = await h.UserAsync("Chưa làm");
         await h.Classrooms.JoinByCodeAsync(s.ClassCode, other);
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetForLearnerAsync(s.Assignment.Id, other));
-        // Làm một bài khác trong cùng lớp vẫn không được xem bài này.
         var another = await h.Assignments.CreatePracticeAsync(s.Room.Id, s.Quiz.Id, new(null, null, 1), s.Lecturer);
         var anotherAttempt = await Tang4DbTests.Attempts(h).StartAsync(another.Id, other);
         foreach (var q in anotherAttempt.Questions) await Tang4DbTests.Answer(h, anotherAttempt, q, other);

@@ -21,7 +21,6 @@ public static class SourceGrounding
             for (var start = paragraph.Index; start < end;)
             {
                 var stop = Math.Min(start + 800, end);
-                // Tránh cắt giữa hai UTF-16 code units của một ký tự.
                 if (stop < end && char.IsHighSurrogate(source[stop - 1])) stop--;
                 result.Add(new(result.Count + 1, source[start..stop], start, stop));
                 start = stop;
@@ -34,12 +33,10 @@ public static class SourceGrounding
     {
         var words = Regex.Matches((question + " " + prompt).ToLowerInvariant(), @"[\p{L}\p{N}]+")
             .Select(m => m.Value).Where(w => w.Length > 1).ToHashSet();
-        // shortcut: keyword overlap, no embeddings; upgrade to vector search if sources get large
         return Chunks(source).OrderByDescending(c => Regex.Matches(c.Text.ToLowerInvariant(), @"[\p{L}\p{N}]+")
             .Select(m => m.Value).Distinct().Count(words.Contains)).ThenBy(c => c.Id).Take(12).ToList();
     }
 
-    // Ánh xạ từng ký tự đã chuẩn hóa về offset gốc, không dùng IndexOf trên văn bản đã đổi độ dài.
     private static (string Text, List<int> Map) Normalize(string value)
     {
         var text = new StringBuilder(); var map = new List<int>();
@@ -55,7 +52,6 @@ public static class SourceGrounding
         return (text.ToString().TrimEnd(), map);
     }
 
-    // Chủ đề ngắn: bỏ "là gì/như thế nào" và dấu câu cuối, cắt theo từ; tránh "… là gì?." hoặc chép cả đoạn dài.
     public static string Missing(string question)
     {
         var topic = Regex.Replace(question.Trim(), @"\s+", " ");

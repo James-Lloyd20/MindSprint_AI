@@ -231,7 +231,7 @@ public class Tang3DbTests
         await Assert.ThrowsAsync<ForbiddenException>(() => Excel(h).PreviewAsync(quiz.Id, file, "mau.xlsx", other));
         await Assert.ThrowsAsync<ForbiddenException>(() => Excel(h).SaveAsync(preview, other));
         preview.Rows[0].Values[ExcelTemplate.Correct] = "1,2";
-        preview.Rows[0].Error = null; // giả mạo cờ hợp lệ ở trình duyệt không vượt qua máy chủ.
+        preview.Rows[0].Error = null;
         await Assert.ThrowsAsync<BusinessException>(() => Excel(h).SaveAsync(preview, owner));
         preview.Rows[0].Values[ExcelTemplate.Correct] = "C";
         preview = await Excel(h).RecheckAsync(preview, owner);

@@ -1,12 +1,10 @@
-﻿// (D2c, 73A) chung một đường lưu cho nút, phím, vuốt; lưu thành công mới chuyển thẻ.
-(() => {
+﻿(() => {
     const root = document.getElementById('cards');
     if (!root) return;
     const cards = [...root.querySelectorAll('.study-card')];
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let index = Number(root.dataset.start), busy = false;
     const offline = root.dataset.offline === 'true';
-    // Bộ đếm mới do service trả về sau khi lưu đánh giá (D5b) — dùng cả khi gửi bù đánh giá lưu tạm lúc mất mạng.
     const applyResult = result => {
         document.getElementById('cards-studied').textContent = `${result.studied}/${result.required}`;
         const status = document.getElementById('cards-status');
@@ -49,8 +47,6 @@
         card.setAttribute('aria-busy', 'true');
         card.querySelectorAll('button').forEach(b => b.disabled = true);
         const fields = { studySetId: root.dataset.studySet, assignmentId: root.dataset.assignment, cardId: card.dataset.id, rating, mode: root.dataset.mode };
-        // Ôn khi mất mạng (người dùng chốt 15/11): tự học luôn được; bài giao chỉ khi GV bật (data-offline). Còn đánh giá chờ gửi thì
-        // xếp tiếp vào hàng đợi để giữ đúng thứ tự.
         const queue = window.MindSprintOfflineCards;
         const keepOffline = () => {
             queue.enqueue(root.dataset.rateUrl, fields);
@@ -68,7 +64,6 @@
             try { response = await fetch(root.dataset.rateUrl, { method: 'POST', body: form, headers: { Accept: 'application/json' } }); }
             catch {
                 if (offline && queue) { keepOffline(); return; }
-                // (D2c, 73A) bài giao chưa cho ôn khi mất mạng: giữ quy tắc "lưu xong mới chuyển thẻ".
                 throw new Error('Mất kết nối mạng nên đánh giá chưa được lưu. Kiểm tra mạng rồi bấm lại.');
             }
             const result = await response.json();
@@ -85,7 +80,6 @@
         }
     }
     cards.forEach(card => {
-        // Lật thẻ 3D như nhóm (MindSprintFlip trong site.js; giảm chuyển động thì lật ngay).
         card.querySelector('.flip').addEventListener('click', () => (window.MindSprintFlip ?? ((_, f) => f()))(card, () => card.querySelector('.card-back').classList.toggle('d-none')));
         card.querySelectorAll('.rate').forEach(button => button.addEventListener('click', () => rate(card, button.dataset.rating)));
         card.addEventListener('keydown', event => {
@@ -116,7 +110,6 @@
             if (Math.abs(dx) < 12) return;
             card.setPointerCapture(event.pointerId);
             const x = Math.max(-100, Math.min(100, dx));
-            // DESIGN.md: thẻ nghiêng nhẹ theo hướng vuốt; bỏ nghiêng khi máy bật giảm chuyển động.
             card.style.transform = `translateX(${x}px)${reduceMotion.matches ? '' : ` rotate(${x / 25}deg)`}`;
             card.classList.toggle('border-success', dx > 0);
             card.classList.toggle('border-danger', dx < 0);

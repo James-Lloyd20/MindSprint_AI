@@ -26,15 +26,13 @@ public static class ExternalProviderConfig
         {
             o.ClientId = config["Authentication:Microsoft:ClientId"]!;
             o.ClientSecret = config["Authentication:Microsoft:ClientSecret"]!;
-            o.SaveTokens = false; // Giữ endpoint common mặc định cho cá nhân và trường/công ty.
+            o.SaveTokens = false;
             o.SignInScheme = Microsoft.AspNetCore.Identity.IdentityConstants.ExternalScheme;
             o.Events.OnRemoteFailure = RemoteFailure;
             o.Events.OnRedirectToAuthorizationEndpoint = SelectAccount;
         });
         return auth;
     }
-    // Luôn hiện trang chọn tài khoản: nếu không, Google/Microsoft tự lấy tài khoản đang đăng nhập trên trình duyệt
-    // → không nối được tài khoản thứ hai, và máy dùng chung dễ vào nhầm tài khoản người khác.
     public static string WithSelectAccount(string uri) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(uri, "prompt", "select_account");
     private static Task SelectAccount(RedirectContext<Microsoft.AspNetCore.Authentication.OAuth.OAuthOptions> context)
     {

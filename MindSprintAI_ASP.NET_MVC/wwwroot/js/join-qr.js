@@ -1,4 +1,3 @@
-// QR chỉ chứa link do máy chủ tạo; thư viện vendor tự mã hóa SVG.
 (function () {
     'use strict';
     var page = document.querySelector('[data-join-url]');

@@ -7,7 +7,6 @@ namespace MindSprintAI_ASP.NET_MVC.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
-    // (NK3) Gắn theo scope HTTP; context dựng trực tiếp trong test vẫn có thể gắn AuditLog.
     public Services.AuditLog? Audit { get; set; }
     public DbSet<DeviceChangeRequest> DeviceChangeRequests => Set<DeviceChangeRequest>();
     public DbSet<ScreenLeave> ScreenLeaves => Set<ScreenLeave>();
@@ -60,8 +59,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<NotebookSource> NotebookSources => Set<NotebookSource>();
     public DbSet<NotebookNote> NotebookNotes => Set<NotebookNote>();
 
-    // SQL Server trả datetime2 không kèm múi giờ; đánh dấu lại là UTC để khi gửi ra trình duyệt
-    // (ToString("O") có chữ Z) không bị hiểu nhầm thành giờ máy, lệch 7 tiếng.
     protected override void ConfigureConventions(ModelConfigurationBuilder c)
     {
         c.Properties<DateTime>().HaveConversion<UtcConverter>();
@@ -95,7 +92,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(x => x.RequestingDeviceId).HasMaxLength(64);
             e.Property(x => x.Reason).HasMaxLength(200);
             e.Property(x => x.DecidedById).HasMaxLength(450);
-            e.HasIndex(x => x.AttemptId).IsUnique().HasFilter("[Status] = 1"); // (F2)
+            e.HasIndex(x => x.AttemptId).IsUnique().HasFilter("[Status] = 1");
         });
         b.Entity<ScreenLeave>().HasIndex(x => new { x.AttemptId, x.StartedAt });
         b.Entity<ScreenLeave>().HasIndex(x => new { x.AttemptId, x.Kind }).IsUnique().HasFilter("[EndedAt] IS NULL");
@@ -118,9 +115,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(x => new { x.ParticipantId, x.StudySetId, x.ReviewedAt });
         });
         b.Entity<ApplicationUser>().Property(x => x.EmailRemindersEnabled).HasDefaultValue(true);
-        b.Entity<ApplicationUser>().Property(x => x.SrsBellEnabled).HasDefaultValue(true); // (D5c) cả tài khoản hiện có.
-        b.Entity<ApplicationUser>().Property(x => x.DeviceChangeBellEnabled).HasDefaultValue(false); // (F11) cả dòng cũ.
-        b.Entity<ApplicationUser>().Property(x => x.ScreenLeaveBellEnabled).HasDefaultValue(false); // (F11)
+        b.Entity<ApplicationUser>().Property(x => x.SrsBellEnabled).HasDefaultValue(true);
+        b.Entity<ApplicationUser>().Property(x => x.DeviceChangeBellEnabled).HasDefaultValue(false);
+        b.Entity<ApplicationUser>().Property(x => x.ScreenLeaveBellEnabled).HasDefaultValue(false);
         b.Entity<ClassTransfer>().Property(x => x.InvitedEmail).HasMaxLength(256);
         b.Entity<Invitation>(e =>
         {
@@ -153,7 +150,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(x => x.Title).HasMaxLength(200);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId);
             e.HasIndex(x => x.UserId);
-            e.HasMany(x => x.Sources).WithOne(x => x.Notebook).HasForeignKey(x => x.NotebookId); // quy ước cuối file: không xóa dây chuyền → xóa nguồn/ghi chú trước
+            e.HasMany(x => x.Sources).WithOne(x => x.Notebook).HasForeignKey(x => x.NotebookId);
             e.HasMany(x => x.Notes).WithOne(x => x.Notebook).HasForeignKey(x => x.NotebookId);
         });
         b.Entity<NotebookSource>(e => { e.Property(x => x.Title).HasMaxLength(200); e.Property(x => x.Origin).HasMaxLength(260); });
@@ -172,7 +169,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(x => x.Description).HasMaxLength(5000);
             e.Property(x => x.Priority).HasDefaultValue(KanbanPriority.Medium);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId);
-            e.HasIndex(x => new { x.UserId, x.Status, x.Position }); // đọc bảng theo cột + thứ tự
+            e.HasIndex(x => new { x.UserId, x.Status, x.Position });
         });
         b.Entity<KnownDevice>(e =>
         {
@@ -183,7 +180,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(x => x.LastLocation).HasMaxLength(200);
             e.HasIndex(x => new { x.UserId, x.DeviceHash }).IsUnique();
         });
-        // V3 mặc định rút ngắn khóa/PhoneNumber của V1; giữ nguyên cột cũ để migration chỉ thêm bảng.
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<string>>().Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<string>>().Property(x => x.ProviderKey).Metadata.SetMaxLength(null);
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserToken<string>>().Property(x => x.LoginProvider).Metadata.SetMaxLength(null);
@@ -298,7 +294,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<ClassMember>(e =>
         {
             e.HasIndex(m => new { m.ClassroomId, m.UserId }).IsUnique();
-            // Mỗi lớp đúng một GV chính đang hoạt động (48A).
             e.HasIndex(m => m.ClassroomId).IsUnique()
                 .HasFilter($"[Role] = {(int)ClassRole.MainLecturer} AND [Status] = {(int)ClassMemberStatus.Active}")
                 .HasDatabaseName("IX_ClassMembers_OneMainLecturer");
@@ -318,7 +313,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<Flashcard>().Property(c => c.Example).HasMaxLength(Services.FlashcardService.MaxExample);
         b.Entity<Quiz>().Property(q => q.Title).HasMaxLength(200);
 
-        // Bài làm theo đề tài liệu.
         b.Entity<Assignment>(e =>
         {
             e.Property(a => a.PaperTitle).HasMaxLength(200);
@@ -348,7 +342,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(q => q.Points).HasPrecision(9, 4);
             e.Property(q => q.NumberAnswer).HasPrecision(18, 6);
             e.Property(q => q.NumberTolerance).HasPrecision(18, 6);
-            // (5, 65C) chuyển decimal qua chuỗi invariant để giữ mọi chữ số mà không ALTER cột cũ.
             e.Property(q => q.NumberAnswer).HasField("_numberAnswer").UsePropertyAccessMode(PropertyAccessMode.Field);
             e.Property(q => q.NumberTolerance).HasField("_numberTolerance").UsePropertyAccessMode(PropertyAccessMode.Field);
             e.Property(q => q.NumberAnswerExact).HasConversion<string>().HasMaxLength(50);
@@ -356,7 +349,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         });
 
         b.Entity<Assignment>().Property(a => a.PassMark).HasPrecision(9, 4);
-        // (19) mọi đường chấm/kết thúc lượt đều dùng các lần chấm lại của bài giao.
         b.Entity<Assignment>().Navigation(a => a.Regrades).AutoInclude();
         b.Entity<QuestionRevision>(e =>
         {
@@ -372,7 +364,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<ScoreHistory>(e =>
         {
             e.HasIndex(h => new { h.RegradeId, h.AttemptId }).IsUnique();
-            // (65C) giữ nguyên điểm lẻ trước/sau, không làm tròn lịch sử.
             foreach (var name in new[] { nameof(ScoreHistory.OldFirstScore), nameof(ScoreHistory.NewFirstScore),
                 nameof(ScoreHistory.OldPracticeScore), nameof(ScoreHistory.NewPracticeScore),
                 nameof(ScoreHistory.OldMaxScore), nameof(ScoreHistory.NewMaxScore) })
@@ -397,7 +388,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<RetakeRequest>(e =>
         {
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.DecidedById);
-            // Chỉ một yêu cầu chờ hoặc khung chưa dùng cho mỗi học viên (68).
             e.HasIndex(r => r.ParticipantId).IsUnique()
                 .HasFilter($"[Status] IN ({(int)RetakeRequestStatus.Pending}, {(int)RetakeRequestStatus.Approved})")
                 .HasDatabaseName("IX_RetakeRequests_OnePendingPerParticipant");
@@ -405,7 +395,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
         b.Entity<Attempt>(e =>
         {
-            // (C2, 70) số thứ tự không được trùng dù hai yêu cầu cùng bắt đầu.
             e.HasIndex(a => new { a.ParticipantId, a.AttemptNumber }).IsUnique();
             e.Property(a => a.FirstScore).HasPrecision(9, 4);
             e.Property(a => a.FirstScore).HasField("_firstScore").UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -413,7 +402,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(a => a.PracticeScore).HasPrecision(9, 4);
             e.Property(a => a.MaxScore).HasPrecision(9, 4);
             e.Property(a => a.ActiveDeviceId).HasMaxLength(64);
-            // Mỗi người chỉ một lượt dở mỗi bài giao, kể cả khi hai máy bấm Bắt đầu cùng lúc (B4a).
             e.HasIndex(a => a.ParticipantId).IsUnique()
                 .HasFilter($"[Status] IN ({(int)AttemptStatus.InProgress}, {(int)AttemptStatus.Paused})")
                 .HasDatabaseName("IX_Attempts_OneOpenPerParticipant");
@@ -443,7 +431,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             if (typeof(IVersioned).IsAssignableFrom(entity.ClrType))
                 b.Entity(entity.ClrType).Property(nameof(IVersioned.Version)).IsConcurrencyToken();
 
-            // Không xóa cứng dữ liệu học tập (ERD mục 0), nên không để xóa dây chuyền; bảng Identity giữ mặc định.
             if (entity.ClrType.Namespace == typeof(Classroom).Namespace)
                 foreach (var fk in entity.GetForeignKeys())
                     fk.DeleteBehavior = DeleteBehavior.Restrict;
@@ -453,12 +440,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await Services.AttemptRules.FinalizeEndedAsync(this, cancellationToken);
-        Audit?.CaptureRestores(); // (NK3) Điểm chốt chung cho các thay đổi khôi phục.
+        Audit?.CaptureRestores();
         foreach (var entry in ChangeTracker.Entries<IVersioned>())
             if (entry.State == EntityState.Modified)
                 entry.Entity.Version++;
-        // (NK3) Ghi nghiệp vụ trước để có Id thật, nhật ký sau trong CÙNG giao dịch.
-        // Tách một SaveChanges để lỗi bảng nhật ký không làm hỏng thay đổi chính.
         var audits = ChangeTracker.Entries<AuditEntry>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).ToList();
         if (audits.Count == 0) return await base.SaveChangesAsync(cancellationToken);
         foreach (var row in audits) Entry(row).State = EntityState.Detached;
@@ -471,7 +456,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 if (row.ResolveTarget != null) row.TargetId = row.ResolveTarget();
                 AuditEntries.Add(row);
             }
-            // (NK3) Kết nối đã tắt MARS ở factory/Program để savepoint được hỗ trợ.
             await Database.CurrentTransaction!.CreateSavepointAsync("BeforeAudit", cancellationToken);
             try { count += await base.SaveChangesAsync(cancellationToken); }
             catch

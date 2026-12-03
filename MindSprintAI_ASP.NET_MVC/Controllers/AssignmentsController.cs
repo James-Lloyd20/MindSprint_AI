@@ -5,7 +5,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Controllers;
 
-// Phía giảng viên: giao bài, đổi hạn, đóng bài, bảng điểm.
 public class AssignmentsController(
     AssignmentService assignments,
     ClassroomService classrooms,
@@ -34,7 +33,6 @@ public class AssignmentsController(
         return View(await CreateModelAsync(classroomId, defaults => defaults(mode), studySetId, quizId));
     }
 
-    // Dùng chung cho trang mới (giá trị mặc định đã nhớ) và trang hiện lại sau lỗi (giá trị GV vừa nhập).
     private async Task<AssignmentCreateModel> CreateModelAsync(int classroomId,
         Func<Func<AssignmentMode, AssignmentInput>, AssignmentInput> form, int? studySetId = null, int? quizId = null)
     {
@@ -105,7 +103,6 @@ public class AssignmentsController(
         return RedirectToAction(nameof(Details), new { id = a.Id });
     }
 
-    // Chi tiết bài giao kèm bảng điểm.
     public async Task<IActionResult> Details(int id, [FromServices] AiAssistantService? ai = null, [FromServices] RankingService? ranking = null)
     {
         var (a, rows) = await gradebook.GetReportAsync(id, UserId);
@@ -136,7 +133,6 @@ public class AssignmentsController(
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Live(int id)
     {
-        // (E) GetReport kiểm cùng quyền giảng viên như Details trước khi trả HTML.
         var (a, rows) = await gradebook.GetReportAsync(id, UserId);
         return PartialView("_LiveTable", new AssignmentDetailsModel
         {
@@ -147,7 +143,6 @@ public class AssignmentsController(
     }
 
     [HttpPost]
-    // Tên tham số phải khớp ô "StrangerPolicy" của partial dùng chung với trang Giao bài.
     public async Task<IActionResult> ChangeStrangerPolicy(int id, StrangerPolicy strangerPolicy)
     {
         await assignments.ChangeStrangerPolicyAsync(id, strangerPolicy, UserId);
@@ -396,7 +391,6 @@ public class AssignmentsController(
         return RedirectToAction(nameof(Attempt), new { id });
     }
 
-    // Bài làm của một học viên, theo thứ tự câu gốc.
     public async Task<IActionResult> Attempt(long id)
     {
         var (attempt, items) = await gradebook.GetAttemptForLecturerAsync(id, UserId);

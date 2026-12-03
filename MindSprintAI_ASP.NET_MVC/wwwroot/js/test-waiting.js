@@ -23,12 +23,11 @@
             }
         } catch (error) { document.getElementById('waiting-status').textContent = error.message; }
     }
-    timer = setInterval(poll, 30000); // (B2) dự phòng khi mất thông báo SignalR.
+    timer = setInterval(poll, 30000);
     poll();
     if (typeof signalR === 'undefined') return;
     const connection = new signalR.HubConnectionBuilder().withUrl(root.dataset.hubUrl)
         .withAutomaticReconnect([0, 2000, 10000, 30000]).build();
-    // Thử tải 13/11/2026: GV bấm Bắt đầu thì cả phòng nhận tin cùng lúc; mỗi máy chờ ngẫu nhiên 0–5 giây để không cùng ập vào.
     connection.on('test-started', () => {
         document.getElementById('waiting-status').textContent = 'Giảng viên đã bắt đầu. Đang vào bài…';
         setTimeout(poll, Math.random() * 5000);
@@ -39,7 +38,7 @@
     async function join() {
         try {
             await connection.invoke('JoinWaiting', Number(root.dataset.assignment));
-            await poll(); // Bắt đầu có thể xảy ra trước khi kịp vào nhóm.
+            await poll();
         } catch { document.getElementById('waiting-status').textContent = 'Chưa kết nối được thông báo. Trang tự cập nhật mỗi 30 giây.'; }
     }
     async function start() {

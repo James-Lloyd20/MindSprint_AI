@@ -15,7 +15,7 @@
     try {
         const saved = localStorage.getItem('mindsprint-gradebook-size');
         if (['10', '25', '50', 'all'].includes(saved)) size.value = saved;
-    } catch { /* Vẫn dùng được khi máy không lưu lựa chọn. */ }
+    } catch { }
     function button(label, target, disabled, current = false) {
         const node = document.createElement('button');
         node.type = 'button'; node.className = 'btn'; node.textContent = label;
@@ -36,7 +36,6 @@
             });
             const all = rows[group];
             const ordered = [...all.filter(flagged), ...all.filter(row => !flagged(row))];
-            // Stable partition: preserve original order inside both groups, including after refresh.
             ordered.forEach(row => tables[group].tBodies[0].append(row));
             const matched = ordered.filter(row => normalize(row.cells[0].firstChild?.textContent || row.cells[0].textContent).includes(normalize(search.value)) && (!onlyAttention || flagged(row)));
             const perPage = size.value === 'all' ? Math.max(1, matched.length) : Number(size.value);
@@ -76,7 +75,7 @@
     const observer = new MutationObserver(render);
     search.addEventListener('input', () => { page = 1; render(); });
     size.addEventListener('change', () => {
-        try { localStorage.setItem('mindsprint-gradebook-size', size.value); } catch { /* Chỉ nhớ trên trang này. */ }
+        try { localStorage.setItem('mindsprint-gradebook-size', size.value); } catch { }
         page = 1; render();
     });
     attention.addEventListener('click', () => { onlyAttention = !onlyAttention; page = 1; render(); });

@@ -5,7 +5,6 @@ using MindSprintAI_ASP.NET_MVC.Models;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// (NK5) Quyền kiểm lại ở service, kể cả khi được gọi ngoài controller.
 public sealed class AuditQueryService(AppDbContext db, AuditLog audit, TimeProvider clock)
 {
     public async Task<AuditPage> QueryAsync(string adminId, AuditFilter filter)
@@ -28,7 +27,6 @@ public sealed class AuditQueryService(AppDbContext db, AuditLog audit, TimeProvi
         var total = await query.CountAsync();
         var page = Math.Clamp(filter.Page, 1, Math.Max(1, (int)Math.Ceiling(total / 50d)));
         var entries = await query.OrderByDescending(e => e.At).ThenByDescending(e => e.Id).Skip((page - 1) * 50).Take(50).ToListAsync();
-        // (G0) mục tiêu là tài khoản thì hiện tên + email che, không hiện mã kỹ thuật dài.
         var ids = entries.Where(e => e.ActorUserId != null).Select(e => e.ActorUserId!)
             .Concat(entries.Where(e => e.TargetType == "User").Select(e => e.TargetId)).Distinct().ToList();
         var users = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id);

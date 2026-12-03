@@ -160,11 +160,10 @@ public class Tang7d2Tests
         Assert.Equal(ReminderKind.SrsDue, reminder.Kind); Assert.Equal(20261108, reminder.TargetId); Assert.NotNull(reminder.EmailedAt);
         var notice = NotificationService.Payload(Assert.Single(await h.Db.Notifications.Where(n => n.UserId == user.Id).ToListAsync()));
         Assert.Equal("Hôm nay bạn có 1 thẻ đến hạn ôn", notice.Text); Assert.Equal("/StudySets", notice.Url);
-        // Thử cả dòng chuông chưa có EmailedAt: digest vẫn phải loại kind này.
         reminder.EmailedAt = null; await h.Db.SaveChangesAsync(); await services.Reminders.RunAsync();
         Assert.DoesNotContain(services.Email.Sent, e => e.To == user.Email);
         Assert.False(await h.Db.ReminderDigests.AnyAsync(d => d.UserId == user.Id));
-        h.Clock.UtcNow = new(2026, 11, 8, 17, 0, 0, DateTimeKind.Utc); // 00:00 ngày 9 VN, chưa đến 07:00.
+        h.Clock.UtcNow = new(2026, 11, 8, 17, 0, 0, DateTimeKind.Utc);
         await services.Reminders.RunAsync();
         Assert.Single(await h.Db.Reminders.Where(r => r.UserId == user.Id).ToListAsync());
         h.Clock.UtcNow = new(2026, 11, 9, 0, 0, 0, DateTimeKind.Utc);
@@ -222,7 +221,6 @@ public class Tang7d2Tests
         var services = new Tang7cServices(h); await services.Reminders.RunAsync();
         var notice = NotificationService.Payload(Assert.Single(await h.Db.Notifications.Where(n => n.UserId == user.Id && n.Type == NotificationType.Reminder).ToListAsync()));
         Assert.Equal("Hôm nay bạn có 3 thẻ đến hạn ôn", notice.Text);
-        // Bài đóng và bài truyền thống không còn trong tổng SRS.
         a.Status = AssignmentStatus.Closed; await h.Db.SaveChangesAsync();
         Assert.Equal(0, await new SrsDueService(h.Db, h.Clock).AssignmentCards().CountAsync(c => c.UserId == user.Id));
     }

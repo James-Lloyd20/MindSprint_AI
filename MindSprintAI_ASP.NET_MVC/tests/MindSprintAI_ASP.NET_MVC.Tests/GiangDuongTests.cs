@@ -11,7 +11,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Người dùng chốt 13/11/2026: cả giảng đường dùng chung Wi-Fi trường (một địa chỉ mạng) vẫn vào tài khoản cùng lúc được.
 public static class AccountPolicy
 {
     public static readonly string[] EntryActions = ["Register", "RegisterPassword", "ResendConfirmation", "Login", "ForgotPassword",
@@ -45,15 +44,15 @@ public class GiangDuongPureTests
         async Task<int> Send(string policy)
         {
             var http = new DefaultHttpContext { RequestServices = app.Services };
-            http.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.40"); // Wi-Fi trường
+            http.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.40");
             http.Request.Method = "POST"; http.Response.Body = new MemoryStream();
             http.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new EnableRateLimitingAttribute(policy)), policy));
             await request(http);
             return http.Response.StatusCode;
         }
         for (var i = 0; i < AccountRateLimits.EntryPerMinute; i++) Assert.Equal(200, await Send(AccountRateLimits.EntryPolicy));
-        Assert.Equal(429, await Send(AccountRateLimits.EntryPolicy)); // vẫn có trần chống dồn dập
-        Assert.Equal(200, await Send("account-post")); // thao tác trong tài khoản đếm riêng
+        Assert.Equal(429, await Send(AccountRateLimits.EntryPolicy));
+        Assert.Equal(200, await Send("account-post"));
     }
 
     [Fact]
@@ -77,7 +76,7 @@ public class GiangDuongDbTests
     {
         using var h = new Harness(); var guard = new JoinCodeGuardService(h.Db, h.Codes, h.Clock, Tang5bPureTests.Turnstile());
         var wifi = Network();
-        for (var i = 0; i < 30; i++) // 30 bạn, mỗi bạn gõ nhầm một lần
+        for (var i = 0; i < 30; i++)
             await Assert.ThrowsAsync<BusinessException>(() => guard.ResolveAsync("sai", null, null, wifi, $"may-{i}"));
         Assert.False(await guard.RequiresAsync(null, wifi, "may-moi"));
     }
@@ -98,7 +97,7 @@ public class GiangDuongDbTests
     {
         using var h = new Harness(); var guard = new JoinCodeGuardService(h.Db, h.Codes, h.Clock, Tang5bPureTests.Turnstile());
         var wifi = Network();
-        for (var i = 0; i < JoinCodeGuardService.NetworkLimit; i++) // mỗi lần một mã trình duyệt mới
+        for (var i = 0; i < JoinCodeGuardService.NetworkLimit; i++)
             await Assert.ThrowsAsync<BusinessException>(() => guard.ResolveAsync("sai", null, null, wifi, Guid.NewGuid().ToString("N")));
         Assert.True(await guard.RequiresAsync(null, wifi, "may-moi"));
         Assert.True(await guard.RequiresAsync(null, wifi));

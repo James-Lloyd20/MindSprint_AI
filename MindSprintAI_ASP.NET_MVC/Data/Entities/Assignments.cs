@@ -1,13 +1,10 @@
 namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 
-// Một bài giao; bài Kiểm tra có đúng một phiên nên các cột phiên nằm ở đây (ERD giả định 1).
 public class Assignment : IVersioned
 {
-    // (F1, H1, H8) mặc định tắt cho bài cũ.
     public bool DeviceLock { get; set; }
     public bool MonitorScreen { get; set; }
     public int? AutoSubmitLeaves { get; set; }
-    // (D1a, E1) mặc định truyền thống; hai điều kiện liệt độc lập, không sửa con số điểm.
     public FlashcardMode FlashcardMode { get; set; }
     public decimal? CriticalThreshold { get; set; }
     public bool CriticalQuestionsEnabled { get; set; }
@@ -21,10 +18,9 @@ public class Assignment : IVersioned
     public Quiz? Quiz { get; set; }
     public int? StudySetId { get; set; }
 
-    // Bài làm theo đề (Form = Document): tên bài + đề GV tải lên (luôn lưu dạng PDF; Word được đổi sang PDF khi tải lên).
     public string? PaperTitle { get; set; }
-    public string? PaperFileName { get; set; }      // tên tệp gốc GV tải lên (chỉ để hiển thị)
-    public string? PaperStoredName { get; set; }    // tên tệp PDF trong App_Data/assignment-files/{Id}/
+    public string? PaperFileName { get; set; }
+    public string? PaperStoredName { get; set; }
     public DateTime? PaperUploadedAt { get; set; }
 
     public AssignmentMode Mode { get; set; } = AssignmentMode.Practice;
@@ -37,7 +33,6 @@ public class Assignment : IVersioned
     public DateTime? TestStartedAt { get; set; }
     public DateTime? TestEndsAt { get; set; }
 
-    // Ôn tập: "tính cả lượt đầu"; rỗng = không giới hạn.
     public int? MaxAttempts { get; set; }
     public int? MasteryThreshold { get; set; }
     public int? AnswersPerQuestion { get; set; }
@@ -58,8 +53,6 @@ public class Assignment : IVersioned
     public bool AllowFlashcardsAfterDue { get; set; } = true;
     public bool AllowQuizSelfReview { get; set; }
     public bool AllowCardSelfReview { get; set; }
-    // Người dùng chốt 15/11: bài giao mặc định giữ quy tắc QuizEdu "lưu xong mới chuyển thẻ"; GV bật thì học viên ôn thẻ tiếp khi mất mạng,
-    // đánh giá lưu tạm ở trình duyệt và gửi bù khi có mạng (máy chủ vẫn kiểm hạn nộp… lúc nhận). Chỉ bài Ôn tập có thẻ.
     public bool AllowOfflineCards { get; set; }
 
     public DateTime? ScoresPublishedAt { get; set; }
@@ -92,7 +85,6 @@ public class AssignmentChange
     public string? Reason { get; set; }
 }
 
-// Người làm bài trong một bài giao. Thành viên lớp chưa mở bài thì chưa có dòng (= "Chưa làm", 67).
 public class Participant
 {
     public FlashcardMode FlashcardMode { get; set; }
@@ -104,14 +96,12 @@ public class Participant
 
     public int? GuestId { get; set; }
     public Guest? Guest { get; set; }
-    // Tên theo bài giao: cùng trình duyệt có thể gặp các nhóm tên trùng khác nhau (45).
     public string? GuestDisplayName { get; set; }
     public DateTime? GuestStartedAt { get; set; }
 
     public bool IsStranger { get; set; }
     public ApprovalStatus ApprovalStatus { get; set; } = ApprovalStatus.NotRequired;
 
-    // Cộng thêm vào giờ chung, không phải mốc cố định (63, B3b).
     public int ExtraMinutes { get; set; }
     public string? ExtraMinutesReason { get; set; }
     public int ExtraAttempts { get; set; }
@@ -120,7 +110,6 @@ public class Participant
     public CompletionStatus CompletionStatus { get; set; } = CompletionStatus.NotStarted;
     public CompletionLabels CompletionLabels { get; set; }
     public bool MasteryReached { get; set; }
-    // (B5a') học sau hạn chỉ cập nhật tiến độ, không viết lại kết quả đã chốt.
     public DateTime? CardsCompletionFinalizedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

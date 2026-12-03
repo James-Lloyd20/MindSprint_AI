@@ -2,7 +2,6 @@
 @{ ViewData["Title"] = "Học thẻ — " + Model.Title; }
 @if (Model.AssignmentId != null) { <a class="btn btn-sm b-back" asp-controller="Learn" asp-action="Assignment" asp-route-id="@Model.AssignmentId"><icon name="chevron-right" class="b-back-icon" />Quay lại bài này</a> }
 else { <a class="btn btn-sm b-back" asp-action="Editor" asp-route-id="@Model.StudySetId"><icon name="chevron-right" class="b-back-icon" />Quay lại Soạn thẻ</a> }
-@* Rà soát 10/11: thẻ lớn giữa màn, mặt sau nền Acid (DESIGN.md mục Flashcard); thông tin phụ gom thành một hàng chip. *@
 <div class="fc-study">
 <header class="fc-head">
     <h1 class="mindsprint-title fc-title">@Model.Title</h1>
@@ -48,7 +47,6 @@ else
             var reviewDays = 1 << (card.Box - 1);
             <section class="card card-body d-none study-card fc-card" data-id="@card.Id" tabindex="0" aria-label="Thẻ học" aria-describedby="card-instructions" style="touch-action: pan-y">
                 <div class="fc-badges">@if (card.IsNew) { <span class="badge bg-info text-body">Thẻ mới thêm, học thêm tùy ý</span> } @if (card.Edited) { <span class="badge bg-secondary">Đã sửa</span> }
-                    @* Bút chì trên thẻ như nhóm (ảnh 14): tự học = bộ học của chính mình → mở đúng thẻ ở trang Soạn thẻ (sửa/xóa có hỏi lại). *@
                     @if (Model.AssignmentId == null) { <a class="fc-edit" href="@Url.Action("Editor", new { id = Model.StudySetId })#card-@card.Id"><icon name="square-pen" />Sửa thẻ</a> }</div>
                 @if (Model.Mode == FlashcardMode.SpacedRepetition) { <p class="small text-muted text-center">Hộp @card.Box (ôn lại sau @reviewDays ngày) · @(card.Due ? "Đến hạn" : "Chưa tới lúc ôn lại; học thêm chỉ để xem lại") @(card.DueDate?.ToString("dd/MM/yyyy"))</p> }
                 <p class="fc-front">@card.Front</p>
@@ -61,7 +59,6 @@ else
             </section>
         }
         <p id="card-error" class="text-danger" role="alert"></p>
-        @* Không có thẻ nào để học thì nói đúng lý do, không giả như vừa học xong. *@
         @{
             var endedText = "Đã hết thẻ trong buổi học. Tiến độ được cộng dồn qua các buổi.";
             if (Model.Cards.Count == 0) { endedText = ViewData["Forgotten"] is true ? "Không có thẻ nào đang ở mức Chưa nhớ." : ViewData["DueOnly"] is true ? "Hôm nay không có thẻ nào đến hạn ôn." : "Bộ học chưa có thẻ ghi nhớ nào."; }

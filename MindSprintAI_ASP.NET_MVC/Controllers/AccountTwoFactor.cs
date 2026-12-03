@@ -16,7 +16,7 @@ public partial class AccountController
     }
     private async Task<IActionResult> PendingExpiredAsync()
     {
-        if (HttpMethods.IsPost(Request.Method)) await login.RecordFailedAsync(); // (NK3)
+        if (HttpMethods.IsPost(Request.Method)) await login.RecordFailedAsync();
         await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         await HttpContext.SignOutAsync(TwoFactorService.PasskeyPendingScheme);
         TempData["Error"] = "Đã hết thời gian xác nhận danh tính. Hãy đăng nhập lại.";
@@ -38,7 +38,6 @@ public partial class AccountController
     {
         var pending = await twoFactor.PendingAsync();
         if (pending == null) return await PendingExpiredAsync();
-        // Không đưa mã người dùng vừa nhập trở lại HTML qua ModelState.
         ModelState.Clear();
         try
         {
@@ -75,8 +74,6 @@ public partial class AccountController
     public async Task<IActionResult> SetupAuthenticator(bool adminRequired, [FromServices] TwoFactorService twoFactor)
     {
         ViewData["AdminRequired"] = adminRequired;
-        // App đã bật mà mở lại trang (F5, Quay lại): về Tài khoản. Để BusinessExceptionFilter quay về Referer
-        // chính là trang này sẽ thành vòng chuyển hướng vô tận.
         var current = await users.GetUserAsync(User);
         if (current != null && await TwoFactorService.HasAuthenticatorAsync(users, current))
         {
@@ -110,7 +107,6 @@ public partial class AccountController
     {
         await signIn.ForgetTwoFactorClientAsync();
         var ticket = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
-        // (T7) giữ phiên khi thay đổi 2FA cấp lại cookie với security stamp mới.
         var claims = User.Claims.Where(c => c.Type is TwoFactorService.SignInTimeClaim or DeviceSession.Claim or "amr" or System.Security.Claims.ClaimTypes.AuthenticationMethod);
         await signIn.SignInWithClaimsAsync((await users.GetUserAsync(User))!, ticket.Properties ?? new(), claims);
     }

@@ -28,7 +28,6 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
                 .SingleOrDefaultAsync(c => c.Id == cid && c.UserId == reporterId && c.DeletedAt == null) ?? throw new ForbiddenException();
             if (await db.Users.AnyAsync(u => u.Id == reporterId && u.IsGuest)) throw new ForbiddenException();
             await StudySetLearningAccess.EnsureNotTakingTestAsync(db, conversation.StudySetId, reporterId);
-            // 51C: chụp đúng hội thoại bị báo cáo, không key/hội thoại khác; mỗi lần xem đi qua ViewAsync.
             return (reporterId, null, new(conversation.Title, [], [], conversation.Messages.Select(m =>
                 new ReportedAiMessage(m.Role, m.Content, m.Citations.Select(c => c.ExcerptText).ToList())).ToList()));
         }
@@ -56,7 +55,6 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         if (!int.TryParse(context.TargetId, out var targetId) || targetId.ToString() != context.TargetId) throw new ForbiddenException();
         if (context.TargetType == ReportTarget.Question)
         {
-            // (51C, B1) đúng câu đã xem trong lượt của mình; không nhận ID câu tùy ý của quiz khác.
             var q = await db.AttemptQuestions.AsNoTracking().Include(q => q.Attempt).ThenInclude(x => x.Participant)
                 .SingleOrDefaultAsync(q => q.AttemptId == context.AttemptId && q.QuestionId == targetId
                     && q.Attempt.Participant.UserId == reporterId && q.Attempt.Participant.AssignmentId == a.Id
@@ -66,7 +64,6 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         }
         if (context.TargetType == ReportTarget.Quiz && (a.QuizId != targetId || a.Quiz == null)
             || context.TargetType == ReportTarget.StudySet && set.Id != targetId) throw new ForbiddenException();
-        // (51C) chỉ phần quiz/thẻ được chia qua bài giao này, không mở các quiz khác cùng bộ học.
         var questions = a.QuizId == null ? [] : await db.Questions.AsNoTracking().Include(q => q.Options)
             .Include(q => q.Blanks).ThenInclude(b => b.Answers).Where(q => q.QuizId == a.QuizId).OrderBy(q => q.OrderIndex).ToListAsync();
         var cards = context.TargetType == ReportTarget.StudySet && CardCompletion.HasCards(a)
@@ -74,7 +71,6 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         return (set.OwnerId, set.Id, new(context.TargetType == ReportTarget.StudySet ? set.Title : a.Quiz!.Title, questions.Select(QuestionSnapshot.From).ToList(), cards));
     }
 
-    // Trả về tên nội dung bị báo (tên hiển thị, tên bộ học…) để trang báo cáo nói rõ đang báo ai/cái gì.
     public async Task<string> ValidateTargetAsync(ReportContext context, string reporterId) => (await TargetAsync(context, reporterId)).Content.Title;
 
     public async Task<string> PendingOwnerAsync(int id, string adminId)
@@ -90,7 +86,6 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         if (note?.Length > 1000) throw new BusinessException("Ghi chú tối đa 1000 ký tự.");
         var target = await TargetAsync(context, reporterId);
         await using var tx = await db.Database.BeginTransactionAsync();
-        // (51C) hai tab cùng báo cáo cũng gộp vào một dòng đang chờ.
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [ContentReports] WITH (UPDLOCK, HOLDLOCK) WHERE [ReporterId] = {reporterId} AND [TargetType] = {(int)context.TargetType} AND [TargetId] = {context.TargetId} AND [Status] = 1");
         var row = await db.ContentReports.SingleOrDefaultAsync(r => r.ReporterId == reporterId && r.TargetType == context.TargetType && r.TargetId == context.TargetId && r.Status == ReportStatus.Pending);
         if (row == null)
@@ -101,7 +96,7 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         }
         row.Reason = reason!;
         row.Note = note?.Trim();
-        db.Audit?.Add(AuditAction.ContentReported, "ContentReport", row.Id, reporterId, resolveTarget: () => row.Id.ToString()); // (NK3)
+        db.Audit?.Add(AuditAction.ContentReported, "ContentReport", row.Id, reporterId, resolveTarget: () => row.Id.ToString());
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return row.Id;
@@ -110,7 +105,7 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
     public async Task<List<ReportQueueRow>> QueueAsync(string adminId, int page = 1)
     {
         await AdminService.EnsureAsync(db, adminId, Now);
-        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedReports, "ContentReport", "", adminId); // (NK3)
+        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedReports, "ContentReport", "", adminId);
         return await db.ContentReports.AsNoTracking().OrderBy(r => r.Status).ThenByDescending(r => r.CreatedAt)
             .Skip((Math.Clamp(page, 1, 100000) - 1) * 20).Take(20)
             .Select(r => new ReportQueueRow(r.Id, r.TargetType, r.Reason, r.Status, r.CreatedAt)).ToListAsync();
@@ -121,7 +116,7 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         await AdminService.EnsureAsync(db, adminId, Now);
         var row = await db.ContentReports.AsNoTracking().SingleOrDefaultAsync(r => r.Id == reportId) ?? throw new BusinessException("Không tìm thấy báo cáo.");
         db.AdminAccessLogs.Add(new() { AdminId = adminId, ContentReportId = reportId, ViewedAt = Now });
-        db.Audit?.Add(AuditAction.AdminViewedReport, "ContentReport", reportId, adminId); // (NK3)
+        db.Audit?.Add(AuditAction.AdminViewedReport, "ContentReport", reportId, adminId);
         await db.SaveChangesAsync();
         return new(row, JsonSerializer.Deserialize<ReportedContent>(row.ContentJson)!);
     }
@@ -140,12 +135,9 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         {
             if (row.StudySetId == null) throw new BusinessException("Tên hiển thị chỉ xử lý bằng bác bỏ hoặc khóa vi phạm.");
             if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500) throw new BusinessException("Nhập lý do ẩn, tối đa 500 ký tự.");
-            // Khóa bộ học TRƯỚC các bài (như giao bài / chuyển lớp): bài giao mới không lọt khỏi danh sách đóng (51C).
-            // Học viên tự ôn thẻ không còn khóa dòng bộ học (AttemptLock.PersonalCardsAsync) nên thứ tự này không vướng học viên.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [StudySets] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {row.StudySetId}");
             var set = await db.StudySets.SingleAsync(s => s.Id == row.StudySetId);
             await db.Entry(set).ReloadAsync();
-            // (51C) khóa toàn bộ bài theo Id trước khi khóa người làm/lượt.
             var ids = await db.Assignments.Where(a => a.StudySetId == set.Id && a.Status != AssignmentStatus.Closed)
                 .OrderBy(a => a.Id).Select(a => a.Id).ToListAsync();
             foreach (var id in ids)
@@ -160,7 +152,7 @@ public class ContentReportService(AppDbContext db, TimeProvider clock, Assignmen
         }
         row.Status = hide ? ReportStatus.Handled : ReportStatus.Dismissed;
         row.HandledById = adminId; row.HandledAt = Now;
-        db.Audit?.Add(hide ? AuditAction.ContentHidden : AuditAction.ReportDismissed, "ContentReport", reportId, adminId); // (NK3)
+        db.Audit?.Add(hide ? AuditAction.ContentHidden : AuditAction.ReportDismissed, "ContentReport", reportId, adminId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await assignments.NotifyClosedAsync(ended);

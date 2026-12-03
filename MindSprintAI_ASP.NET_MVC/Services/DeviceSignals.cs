@@ -8,7 +8,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record DeviceSignalResult(string? LightHash = null, string? FullHash = null, string? NetworkPrefix = null);
 
-// (F7) không lưu/log thông số gốc; lỗi thu thập chỉ có nghĩa là chưa biết.
 public sealed class DeviceSignalKey
 {
     private readonly byte[]? key;
@@ -17,7 +16,6 @@ public sealed class DeviceSignalKey
         try { key = Load(config["DeviceSignals:HmacKey"], Path.Combine(env.ContentRootPath, "App_Data"), protection); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException or FormatException or InvalidOperationException)
         {
-            // (F9) không dùng khóa tạm/khóa yếu, không đổi file hỏng và không chặn học vì nhận diện lỗi.
             logger?.LogWarning("Chưa đọc được khóa nhận diện máy. Đặc điểm máy tạm thời chưa xác định.");
         }
     }
@@ -33,7 +31,6 @@ public sealed class DeviceSignalKey
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "device-signals.key");
         var protector = protection.CreateProtector("MindSprint.DeviceSignals.Key.v1");
-        // (F7) khóa file giữa các tiến trình; không thay khóa khi file hỏng/không giải bảo vệ được.
         using var gate = OpenGate(path + ".lock");
         if (File.Exists(path))
         {
@@ -124,7 +121,6 @@ public sealed class DeviceSignalService(DeviceSignalKey key, IDataProtectionProv
 public record DeviceHintNote(string Title, string Detail);
 public static class DeviceHintRules
 {
-    // (F8c, F9) chỉ ghi chú, không bao giờ quyết định thay giảng viên.
     public static DeviceHintNote? Note(string? oldLight, string? oldFull, string? oldNetwork,
         string? newLight, string? newFull, string? newNetwork)
     {

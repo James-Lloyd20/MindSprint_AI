@@ -1,4 +1,3 @@
-// Nút con mắt trong ô mật khẩu: hiện/ẩn chữ đã gõ (trang Đăng nhập).
 document.querySelectorAll('[data-toggle-password]').forEach(button => {
     const input = button.parentElement.querySelector('input');
     button.addEventListener('click', () => {

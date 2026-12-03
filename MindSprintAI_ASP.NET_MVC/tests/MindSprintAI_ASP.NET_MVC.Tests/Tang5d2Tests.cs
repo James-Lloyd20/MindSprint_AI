@@ -89,7 +89,6 @@ public class Tang5d2PureTests
     {
         using var db = DatabaseFixture.NewContext();
         var migrations = db.GetService<IMigrationsAssembly>();
-        // MindSprint gộp migration Tang5d2 vào KhoiTao: kiểm khóa chính trên model.
         var entity = db.Model.FindEntityType(typeof(UserSettingPreset))!;
         Assert.Equal("UserSettingPresets", entity.GetTableName());
         Assert.Equal(new[] { "UserId", "Scope" }, entity.FindPrimaryKey()!.Properties.Select(p => p.Name));
@@ -242,7 +241,6 @@ public class Tang5d2Tests
         var old = (await h.Db.UserSettingPresets.SingleAsync(p => p.UserId == s.Lecturer && p.Scope == "Assignment.Practice")).ValuesJson;
         await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.CreatePracticeAsync(s.Room.Id, s.Quiz.Id, new(null, h.Clock.UtcNow.AddDays(-1), 99), s.Lecturer));
         Assert.Equal(old, (await h.Db.UserSettingPresets.SingleAsync(p => p.UserId == s.Lecturer && p.Scope == "Assignment.Practice")).ValuesJson);
-        // Lỗi thì hiện lại đúng form với giá trị GV vừa nhập (không chuyển trang làm mất chữ), vẫn không ghi gì.
         var assignment = Assignments(h, s.Lecturer); assignment.ModelState.AddModelError("MaxAttempts", "Sai");
         var due = new DateTime(2026, 12, 1, 8, 30, 0);
         var created = Assert.IsType<ViewResult>(await assignment.Create(new AssignmentInput { ClassroomId = s.Room.Id, QuizId = s.Quiz.Id, MaxAttempts = 99, DueAt = due }));
@@ -277,7 +275,6 @@ public class Tang5d2Tests
     public async Task LoiNghiepVuHienLaiFormGiuChuVuaNhap()
     {
         using var h = new Harness(); var s = await h.ScenarioAsync(1);
-        // Hạn nộp đã qua: service từ chối; trang Giao bài hiện lại với hạn GV vừa nhập và mở mục cài đặt thêm.
         var controller = Assignments(h, s.Lecturer); var before = await h.Db.Assignments.CountAsync();
         var past = h.Clock.UtcNow.AddHours(7).AddDays(-1);
         var result = Assert.IsType<ViewResult>(await controller.Create(new AssignmentInput { ClassroomId = s.Room.Id, QuizId = s.Quiz.Id, DueAt = past, MaxAttempts = 3 }));
@@ -285,7 +282,6 @@ public class Tang5d2Tests
         Assert.False(controller.ModelState.IsValid);
         Assert.Equal(before, await h.Db.Assignments.CountAsync());
 
-        // Nhập Excel: bỏ chọn hết dòng rồi Lưu → hiện lại bảng đang sửa thay vì chuyển tới trang lỗi.
         var owner = await h.UserAsync("Chủ nhập"); var (_, quiz) = await Draft(h, owner);
         var import = AsUser(new ImportController(new ExcelImportService(h.Db, h.Library, h.Clock)), owner);
         var preview = new ImportPreview { QuizId = quiz.Id, FileName = "cau-hoi.xlsx",
@@ -374,7 +370,6 @@ public class Tang5d2Tests
     {
         using var h = new Harness(); var assigned = await h.ScenarioAsync(1); var attempted = await h.ScenarioAsync(1);
         var attempt = await h.Attempts.StartAsync(attempted.Assignment.Id, attempted.Student); await h.Attempts.FinishAsync(attempt.Id, attempted.Student);
-        // Mô phỏng bàn giao: bài giao trỏ bản sao, bản đề lượt cũ vẫn tham chiếu câu gốc, không dựa vào dấu EverAssignedAt.
         var (_, replacement) = await Draft(h, attempted.Lecturer);
         attempted.Assignment.QuizId = replacement.Id; attempted.Assignment.Quiz = replacement; attempted.Assignment.StudySetId = replacement.StudySetId;
         var original = await h.Db.StudySets.SingleAsync(s => s.Id == attempted.Quiz.StudySetId);

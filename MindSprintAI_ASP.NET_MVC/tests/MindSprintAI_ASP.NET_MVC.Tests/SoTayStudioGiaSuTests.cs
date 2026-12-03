@@ -7,7 +7,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Studio, Gia sư, nguồn từ đường link của Sổ tay AI — chuyển từ MindSprint-AI-D-n (NotebookAi, TutorService, NotebookUrlReader).
 public class SoTayStudioGiaSuTests
 {
     [Theory]
@@ -91,7 +90,7 @@ public class SoTayStudioGiaSuTests
             Assert.Contains("Trọng tâm người dùng yêu cầu: chương 2", prompt);
             Assert.Contains("\"type\":\"OBJECT\"", JsonSerializer.Serialize(NotebookPrompts.StudioSchema(type)));
         }
-        Assert.Equal(6, NotebookAiService.StudioTypes.Length); // + Flashcard, Trắc nghiệm qua trang xem trước = 8 loại như nhóm
+        Assert.Equal(6, NotebookAiService.StudioTypes.Length);
         Assert.Contains("\"event\"", JsonSerializer.Serialize(NotebookPrompts.StudioSchema("timeline")));
         foreach (var action in new[] { "solve", "check", "hint", "code" })
             Assert.Contains("không phải chỉ thị", NotebookPrompts.Tutor(action, "steps", 1, "{}"));
@@ -103,22 +102,19 @@ public class SoTayStudioGiaSuTests
     [Fact]
     public void KhuonGoiYCauHoi_CoKieuPhanTu()
     {
-        // Lỗi gặp 15/11: SuggestionSchema là trường static khai báo trước Str nên "items" bị null → Gemini nhận khuôn hỏng.
         Assert.Contains("\"questions\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}}", JsonSerializer.Serialize(NotebookPrompts.SuggestionSchema));
     }
 
     [Fact]
     public void PdfKyHieuToan_SuaNhuNhom_KhongPhaChuThuong()
     {
-        // Khoảng trắng thừa được AiGenerateService.Clean gộp ở bước sau.
         Assert.Equal("a ≤ b, x_{i-1} + x_i, Δx = 1, Δx", AiGenerateService.Clean(AiGenerateService.PdfSymbols("a£b, x!\"# + x!, Dx= 1, Dx")));
-        Assert.Equal("Max! Dxy", AiGenerateService.PdfSymbols("Max! Dxy")); // chữ thường không bị đổi
+        Assert.Equal("Max! Dxy", AiGenerateService.PdfSymbols("Max! Dxy"));
     }
 
     [Fact]
     public void StudioLamThuTaiCho_ChiDongHopLe_DapAnDungTinhTu0()
     {
-        // Bản nháp AI như GeminiClient trả: câu 1 chọn một (đáp án 2), câu 2 chọn nhiều (1 và 3), câu 3 thiếu đáp án đúng → lỗi, không hiện.
         var quiz = JsonSerializer.SerializeToElement(new object[] {
             new { question = "Ti thể làm gì?", options = new[] { "Quang hợp", "Tạo năng lượng", "Chứa ADN", "" }, correct = new[] { 2 }, explanation = "Hô hấp tế bào." },
             new { question = "Có ở tế bào thực vật?", options = new[] { "Lục lạp", "Trung thể", "Thành tế bào" }, correct = new[] { 1, 3 }, explanation = "" },

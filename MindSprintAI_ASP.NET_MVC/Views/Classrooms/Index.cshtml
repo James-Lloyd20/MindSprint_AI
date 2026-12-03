@@ -68,7 +68,6 @@ else
                 <span><b>@stats.OpenAssignments</b> bài đang mở</span>
                 <span><b class="@(stats.NeedsReview > 0 ? "class-stats-attention" : null)">@stats.NeedsReview</b> cần xem</span>
             </span>
-            @* Ghi rõ từng loại việc; trước đây chỉ có ở chú thích khi rê chuột, điện thoại không thấy. *@
             @if (stats.Work?.Describe().ToList() is { Count: > 0 } parts) { <span class="class-review-parts">@string.Join(" · ", parts)</span> }
             <span class="class-foot"><span>Tạo @VnTime.Format(m.Classroom.CreatedAt)</span><span class="class-open">Mở lớp →</span></span>
         </a>

@@ -15,7 +15,6 @@ public class UserApiKey
     public string LastFour { get; set; } = "";
     public DateTime CreatedAt { get; set; }
     public DateTime? LastUsedAt { get; set; }
-    // Pháp lý: lúc người dùng đồng ý thông báo "gửi sang Google Gemini ở nước ngoài"; rỗng thì trợ lý không gửi gì.
     public DateTime? AiNoticeAcceptedAt { get; set; }
 }
 
@@ -39,7 +38,6 @@ public class AiMessage
     public string Role { get; set; } = "";
     public string Content { get; set; } = "";
     public int SourceVersion { get; set; }
-    // Lưu theo từng lượt hỏi để đổi câu trong cùng hội thoại vẫn thống kê đúng.
     public int? QuestionId { get; set; }
     public DateTime CreatedAt { get; set; }
     public List<AiCitation> Citations { get; set; } = [];

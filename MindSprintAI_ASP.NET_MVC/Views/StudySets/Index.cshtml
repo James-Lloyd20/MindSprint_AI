@@ -6,7 +6,6 @@
     var dueTotal = ViewData["SrsDueTotal"] is int total ? total : 0;
     var counts = ViewData["Counts"] as Dictionary<int, StudySetCounts> ?? new();
     var categories = Model.Select(s => s.Category).OfType<string>().Distinct().Order().ToList();
-    // Bố cục trang Thư viện của nhóm (docs/giao-dien-nhom/04): tiêu đề trang · hàng công cụ · lưới thẻ pastel 4 cột, mỗi thẻ hai nút chính.
 }
 <div class="c-library">
 <header class="page-head">
@@ -125,16 +124,13 @@ else
                 <a class="btn btn-primary" asp-controller="Flashcards" asp-action="Editor" asp-route-id="@set.Id">Ôn thẻ</a>
             </div>
 
-            @* Quiz, thẻ, văn bản nguồn và "Thêm quiz" nằm trong trang bộ học (nút Mở): mục xổ ở đây từng kéo cao cả hàng thẻ (góp ý 18/11). *@
         </article>
     }
     </div>
-    @* Kiểm thử 19/11 (rubric: báo khi không tìm thấy kết quả): library-tools.js bật/tắt câu này khi tìm/lọc ra 0 bộ học. *@
     <p class="empty-state c-library-empty" role="status" hidden>Không có bộ học nào khớp từ khóa hoặc danh mục đang chọn.</p>
 }
 </div>
 
-@* "Tạo thẻ bằng AI" của nhóm (ai-card-modal): dán bài học hoặc tải tài liệu → AI soạn bản nháp → trang xem trước, bộ học mới chỉ tạo khi bấm Lưu. *@
 <div class="modal fade" id="ai-card-modal" tabindex="-1" aria-labelledby="ai-card-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
         <form method="post" asp-controller="Import" asp-action="AiPreview" asp-route-id="0" enctype="multipart/form-data">

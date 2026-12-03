@@ -1,6 +1,4 @@
-/* Trang Cài đặt, Thông báo, Bộ học (Antigravity – Gemini 4 Argon). */
 
-/* --- 1. Trang Cài đặt (Account/Index + partials) --- */
 .acc-profile {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -209,7 +207,6 @@ main a.acc-inline-link { display: inline-flex; align-items: center; gap: 6px; mi
   .acc-subcard { padding: 12px; }
 }
 
-/* --- 2. Trang Thông báo (Notifications/Index) --- */
 .empty-state h2 { font-size: 1.25rem; margin: 6px 0 0; }
 .notif-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .notif-list { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 14px; }
@@ -331,7 +328,6 @@ main a.acc-inline-link { display: inline-flex; align-items: center; gap: 6px; mi
   .notif-foot { gap: 8px; }
 }
 
-/* --- 3. Trang Bộ học của giảng viên (StudySets/Index) --- */
 .set-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .set-due-pill {
   display: inline-flex;

@@ -10,9 +10,6 @@ public record MasteryRow(int StudySetId, string Title, int Remembered, int Studi
 }
 public record OverviewPage(int MasteryScore, int CardsStudied, StudyToday Today, StudyStreak Streak, WeakArea? Improve, IReadOnlyList<MasteryRow> Mastery);
 
-// "Tổng quan & Phân tích tiến độ" của nhóm (index.html #tab-content-overview): điểm thành thạo chung (tỷ lệ thuộc từ), số từ ôn hôm nay,
-// chủ đề cần cải thiện (chính xác thấp nhất), độ thành thạo theo mảng. Ở đây "thuộc" = lần đánh giá gần nhất của thẻ là "Đã nhớ"
-// (FlashcardProgress.LastRating, thẻ tự ôn và thẻ bài giao); mảng = bộ học.
 public sealed class OverviewService(AppDbContext db, StudyStatsService stats, WeakAreaService weak)
 {
     public async Task<OverviewPage> GetAsync(string userId)

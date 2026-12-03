@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Người dùng chốt 03/12/2026: báo chuông "bài mới" — bài ôn tập lúc GV giao, bài kiểm tra lúc GV bấm Bắt đầu; chỉ học viên được giao.
 [Collection("db")]
 public class ThongBaoBaiMoiTests
 {

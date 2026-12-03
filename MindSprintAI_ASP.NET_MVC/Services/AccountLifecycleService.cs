@@ -10,6 +10,6 @@ public sealed class AccountLifecycleService(SignInManager<ApplicationUser> signI
     {
         await signIn.SignOutAsync();
         await signIn.Context.SignOutAsync(TwoFactorService.PasskeyPendingScheme);
-        await audit.WriteSeparateAsync(AuditAction.LoggedOut, "User", userId, userId); // (NK3)
+        await audit.WriteSeparateAsync(AuditAction.LoggedOut, "User", userId, userId);
     }
 }

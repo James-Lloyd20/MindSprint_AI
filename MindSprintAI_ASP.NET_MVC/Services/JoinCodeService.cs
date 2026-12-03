@@ -5,7 +5,6 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Mã 8 số ngẫu nhiên, không bao giờ trùng mã đã từng cấp (39, 44).
 public class JoinCodeService(AppDbContext db, TimeProvider clock)
 {
     public async Task<JoinCode> IssueAsync(JoinCodeTarget target, int targetId)
@@ -16,7 +15,7 @@ public class JoinCodeService(AppDbContext db, TimeProvider clock)
             if (await db.JoinCodes.AnyAsync(c => c.Code == code)) continue;
             var row = new JoinCode { Code = code, TargetType = target, TargetId = targetId };
             db.JoinCodes.Add(row);
-            return row; // unique index trên Code là chốt chặn cuối khi hai yêu cầu trùng nhau
+            return row;
         }
         throw new InvalidOperationException("Không sinh được mã mới sau 20 lần thử.");
     }
@@ -28,7 +27,6 @@ public class JoinCodeService(AppDbContext db, TimeProvider clock)
     {
         var current = await db.JoinCodes.AsNoTracking().SingleOrDefaultAsync(c => c.TargetType == target
             && c.TargetId == targetId && c.IsActive);
-        // Mã được khôi phục giữ ReplacedAt: đánh dấu đã hoàn tác, không lùi tiếp theo chuỗi cũ.
         if (current == null || current.ReplacedAt != null) return null;
         var cutoff = clock.GetUtcNow().UtcDateTime.AddHours(-48);
         return await db.JoinCodes.AsNoTracking().SingleOrDefaultAsync(c => c.TargetType == target && c.TargetId == targetId
@@ -38,7 +36,6 @@ public class JoinCodeService(AppDbContext db, TimeProvider clock)
     public async Task<DateTime?> UndoUntilAsync(JoinCodeTarget target, int targetId) =>
         (await UndoCandidateAsync(target, targetId))?.ReplacedAt?.AddHours(48);
 
-    // Bên gọi giữ khóa lớp/bài giao và giao dịch, giống ReplaceAsync.
     public async Task<JoinCode> UndoAsync(JoinCodeTarget target, int targetId)
     {
         var candidate = await UndoCandidateAsync(target, targetId)
@@ -55,7 +52,6 @@ public class JoinCodeService(AppDbContext db, TimeProvider clock)
         return old;
     }
 
-    // "Đổi mã": mã cũ hết hiệu lực ngay (44). Gọi SaveChanges ở nơi gọi.
     public async Task<JoinCode> ReplaceAsync(JoinCodeTarget target, int targetId)
     {
         var old = await GetActiveAsync(target, targetId);
@@ -63,7 +59,7 @@ public class JoinCodeService(AppDbContext db, TimeProvider clock)
         {
             old.IsActive = false;
             old.ReplacedAt = clock.GetUtcNow().UtcDateTime;
-            await db.SaveChangesAsync(); // tắt mã cũ trước để không vướng index "một mã hoạt động"
+            await db.SaveChangesAsync();
         }
         var fresh = await IssueAsync(target, targetId);
         await db.SaveChangesAsync();

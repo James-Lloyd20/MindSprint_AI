@@ -27,7 +27,7 @@ public class StudySetCloneService(AppDbContext db, TimeProvider clock)
         await LockSetAsync(id);
         await GetOwnedAsync(id, userId);
         var clone = await CopyAsync(id, userId, selection, transfer: false);
-        db.Audit?.Add(AuditAction.StudySetCloned, "StudySet", clone.Set.Id, userId, resolveTarget: () => clone.Set.Id.ToString()); // (NK3)
+        db.Audit?.Add(AuditAction.StudySetCloned, "StudySet", clone.Set.Id, userId, resolveTarget: () => clone.Set.Id.ToString());
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return clone.Set;
@@ -36,7 +36,6 @@ public class StudySetCloneService(AppDbContext db, TimeProvider clock)
     internal Task LockSetAsync(int id) => db.Database.ExecuteSqlInterpolatedAsync(
         $"SELECT [Id] FROM [StudySets] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}");
 
-    // (49B, 50) dựng cây mới, không gắn lại entity gốc hoặc sao chép dữ liệu làm bài.
     internal async Task<ClonedStudySet> CopyAsync(int id, string ownerId, CloneSelection? selection, bool transfer)
     {
         var source = await db.StudySets.AsNoTracking().Include(s => s.Quizzes).ThenInclude(q => q.Questions).ThenInclude(q => q.Options)
@@ -75,7 +74,6 @@ public class StudySetCloneService(AppDbContext db, TimeProvider clock)
             foreach (var c in await db.Flashcards.AsNoTracking().Where(c => c.StudySetId == id && c.DeletedAt == null).ToListAsync())
             {
                 var card = new Flashcard { StudySet = set, Front = c.Front, Back = c.Back, Example = c.Example, OrderIndex = c.OrderIndex,
-                    // (49B, B5d) giữ mốc thẻ để bài đã giao không mất phần bắt buộc/tiến độ.
                     CreatedAt = transfer ? c.CreatedAt : set.CreatedAt, EditedAt = transfer ? c.EditedAt : null };
                 db.Flashcards.Add(card); cardMap.Add(c.Id, card);
             }

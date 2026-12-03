@@ -35,7 +35,6 @@ public class Tang2ConcurrencyTests
         using var tab2 = new Harness();
         await tab1.Attempts.GetForLearnerAsync(attempt.Id, s.Student);
         await tab2.Attempts.GetForLearnerAsync(attempt.Id, s.Student);
-        // (B4, 66) Hai context đã cùng giữ bản nháp cũ trước khi context thứ nhất chốt hết giờ.
         tab1.Clock.UtcNow = tab2.Clock.UtcNow = attempt.DeadlineAt!.Value;
         await tab1.Attempts.GetForLearnerAsync(attempt.Id, s.Student);
         await tab2.Attempts.GetForLearnerAsync(attempt.Id, s.Student);
@@ -111,7 +110,6 @@ public class Tang2ConcurrencyTests
         var second = await tab1.Attempts.StartAsync(s.Assignment.Id, s.Student);
         await tab1.Attempts.FinishAsync(second.Id, s.Student);
 
-        // (P4, C2) Tab thứ hai vẫn giữ danh sách lúc mới có một lượt đang mở.
         await Assert.ThrowsAsync<BusinessException>(() => tab2.Attempts.StartAsync(s.Assignment.Id, s.Student));
         await Assert.ThrowsAsync<BusinessException>(() => tab1.Attempts.StartAsync(s.Assignment.Id, s.Student));
         using var fresh = new Harness();
@@ -142,7 +140,7 @@ public class Tang2ConcurrencyTests
         using var h = new Harness();
         var s = await h.ScenarioAsync(questions: 1);
         using var stale = new Harness();
-        stale.Clock.UtcNow = h.Clock.UtcNow; // cùng giờ với kịch bản, để lỗi đúng là "bài đã đóng" chứ không phải "chưa được giao"
+        stale.Clock.UtcNow = h.Clock.UtcNow;
         await stale.Attempts.GetOverviewAsync(s.Assignment.Id, s.Student);
         using var lecturer = new Harness();
         lecturer.Clock.UtcNow = h.Clock.UtcNow;
@@ -185,7 +183,6 @@ public class Tang2ConcurrencyTests
         await stale.Attempts.GetForLearnerAsync(attempt.Id, s.Student);
         await stale.Db.ClassMembers.Where(m => m.ClassroomId == s.Room.Id && m.UserId == s.Student).LoadAsync();
         using var lecturer = new Harness();
-        // (41A) Phải nộp trước khi xóa; tab cũ vẫn đang giữ trạng thái InProgress và Active.
         await lecturer.Attempts.FinishAsync(attempt.Id, s.Student);
         var member = await lecturer.Db.ClassMembers.SingleAsync(m => m.ClassroomId == s.Room.Id && m.UserId == s.Student);
         await lecturer.Classrooms.RemoveMemberAsync(member.Id, s.Lecturer);
@@ -196,7 +193,6 @@ public class Tang2ConcurrencyTests
         else
             await Assert.ThrowsAsync<ForbiddenException>(() => stale.Attempts.AnswerAsync(attempt.Id, question.Id,
                 Guid.NewGuid(), [AssignmentTests.CorrectOption(question)], s.Student));
-        // (41A) Rời lớp vẫn được xem lại lịch sử lượt của chính mình.
         Assert.Equal(AttemptStatus.Ended, (await stale.Attempts.GetForLearnerAsync(attempt.Id, s.Student)).Status);
         using var fresh = new Harness();
         Assert.Empty(await fresh.Db.AnswerSubmissions.Where(x => x.AttemptQuestionId == question.Id).ToListAsync());
@@ -336,7 +332,6 @@ public class Tang2ConcurrencyTests
     }
 }
 
-// Không cần SQL Server để kiểm chứng điều kiện bảo vệ token và dữ liệu lịch sử hỏng.
 public class Tang2DevLinkAndProjectionTests
 {
     [Theory]

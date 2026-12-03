@@ -9,7 +9,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Tự cập nhật hồ sơ (người dùng chốt 19/11/2026): đổi tên như lúc đăng ký + cách nhau ≥ 7 ngày; đổi mật khẩu theo quy tắc (55).
 [Collection("db")]
 public class HoSoCaNhanTests
 {
@@ -94,7 +93,7 @@ public class HoSoCaNhanTests
         var after = await users.FindByIdAsync(user.Id);
         Assert.True(await users.CheckPasswordAsync(after!, "MatKhau@Moi2"));
         Assert.False(await users.CheckPasswordAsync(after!, "MatKhau@Cu1"));
-        Assert.NotEqual(stamp, (await FreshAsync(h, user.Id)).SecurityStamp); // thiết bị khác bị đăng xuất (quy tắc 55)
+        Assert.NotEqual(stamp, (await FreshAsync(h, user.Id)).SecurityStamp);
         Assert.Single(email.Subjects);
         Assert.StartsWith("Đã đổi mật khẩu", email.Subjects[0]);
         Assert.Contains("Khóa bảo vệ", email.Messages[0]);

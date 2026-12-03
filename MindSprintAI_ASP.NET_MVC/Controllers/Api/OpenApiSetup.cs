@@ -1,6 +1,5 @@
 namespace MindSprintAI_ASP.NET_MVC.Controllers.Api;
 
-// Tài liệu REST API v1 (OpenAPI): chỉ các đường dẫn /api; xem ở trang /api-docs.
 public static class OpenApiSetup
 {
     public static IServiceCollection AddMindSprintOpenApi(this IServiceCollection services) => services.AddOpenApi("v1", o =>

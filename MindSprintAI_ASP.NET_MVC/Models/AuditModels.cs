@@ -25,7 +25,6 @@ public record AuditPage(AuditFilter Filter, List<AuditRow> Rows, int Total, int 
     public int Pages => Math.Max(1, (int)Math.Ceiling(Total / 50d));
 }
 
-// (NK3, NK5) Tên hiển thị cố định, không lấy tên enum hoặc tên controller làm chữ giao diện.
 public static class AuditDisplay
 {
     private static readonly string[] Actions = ["",

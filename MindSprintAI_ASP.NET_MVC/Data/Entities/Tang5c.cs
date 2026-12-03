@@ -24,6 +24,6 @@ public class ClassTransfer
     public bool FromUserStays { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? AcceptedAt { get; set; }
-    public DateTime? ExpiresAt { get; set; } // (L2) dòng cũ dùng CreatedAt + 7 ngày
+    public DateTime? ExpiresAt { get; set; }
     public string? InvitedEmail { get; set; }
 }

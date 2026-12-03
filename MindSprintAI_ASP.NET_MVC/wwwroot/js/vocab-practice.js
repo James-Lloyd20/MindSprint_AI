@@ -1,5 +1,3 @@
-// Trắc nghiệm / tự luận từ vựng — luật nhóm (script.js renderQuizQuestion/checkAnswer): từng câu, đúng +1 điểm,
-// tự luận so khớp không phân biệt hoa thường, cuối bài liệt kê câu sai để ôn lại. Không lưu điểm (ôn tập tự do như nhóm).
 (() => {
     const board = document.getElementById('practice');
     const data = document.getElementById('practice-deck');

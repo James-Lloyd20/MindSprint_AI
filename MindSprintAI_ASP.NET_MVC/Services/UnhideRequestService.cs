@@ -64,7 +64,6 @@ public class UnhideRequestService(AppDbContext db, StudyLibraryService library, 
             .SingleOrDefaultAsync(r => r.Id == id) ?? throw new BusinessException("Không tìm thấy yêu cầu.");
         var cards = await db.Flashcards.AsNoTracking().Where(c => c.StudySetId == row.StudySetId && c.DeletedAt == null)
             .OrderBy(c => c.OrderIndex).ToListAsync();
-        // Bộ học được ẩn qua báo cáo vi phạm; giữ liên kết nhật ký truy cập hiện có, không sửa cột cũ.
         var reportId = await db.ContentReports.Where(r => r.StudySetId == row.StudySetId && r.Status == ReportStatus.Handled)
             .OrderByDescending(r => r.HandledAt).ThenByDescending(r => r.Id).Select(r => (int?)r.Id).FirstOrDefaultAsync()
             ?? throw new BusinessException("Không tìm thấy báo cáo đã ẩn bộ học.");
@@ -81,7 +80,6 @@ public class UnhideRequestService(AppDbContext db, StudyLibraryService library, 
         await AdminService.EnsureAsync(db, adminId, Now);
         var setId = await db.UnhideRequests.Where(r => r.Id == id).Select(r => (int?)r.StudySetId).SingleOrDefaultAsync()
             ?? throw new BusinessException("Không tìm thấy yêu cầu.");
-        // Cùng thứ tự khóa với gửi yêu cầu: bộ học trước, yêu cầu sau.
         await LockSetAsync(setId);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [UnhideRequests] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}");
         var row = await db.UnhideRequests.SingleAsync(r => r.Id == id);

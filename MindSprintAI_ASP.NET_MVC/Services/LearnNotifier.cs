@@ -3,10 +3,8 @@ using MindSprintAI_ASP.NET_MVC.Hubs;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// (66, B4a) hub chỉ gửi định danh, giờ VN và URL; hạn máy đọc lấy qua State.
 public record LearnNotice(long? AttemptId = null, int? AssignmentId = null, string? Time = null, string? Url = null);
 
-// (69, E) chỉ báo bảng đã đổi; dữ liệu học viên phải qua endpoint kiểm quyền.
 public record LecturerNotice(int AssignmentId, int? RecheckAfterSeconds = null);
 
 public interface ILearnNotifier

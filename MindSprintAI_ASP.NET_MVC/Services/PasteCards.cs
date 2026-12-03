@@ -2,10 +2,6 @@ using System.Text.Json;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// "Nhập hàng loạt flashcards" của nhóm (frontend/js/flashcards.js parseBulkInput + backend/app/routers/flashcards_bulk.py):
-// dán chữ, mỗi dòng "Câu hỏi : Câu trả lời" (tách ở dấu : đầu tiên) hoặc "mặt trước | mặt sau"; hoặc dán danh sách
-// [{"front": "...", "back": "..."}] (nhận cả question/answer, cả {"cards": [...]} / {"flashcards": [...]}).
-// Khác nhóm: không lưu thẳng — thành dòng sheet Flashcard rồi đi qua cùng trang xem trước + kiểm tra như nhập Excel.
 public static class PasteCards
 {
     public const int MaxChars = 200_000;
@@ -26,7 +22,6 @@ public static class PasteCards
             : l.Split('|') is { Length: >= 2 } p ? (p[0].Trim(), p[1].Trim()) : ("", ""))
         .Where(p => p.Item1.Length > 0 && p.Item2.Length > 0).ToList();
 
-    // Dán sai cú pháp danh sách thì trả null để đọc như các dòng chữ (như nhóm: JSON.parse lỗi → tách dòng).
     private static List<(string Front, string Back)>? FromList(string text)
     {
         try

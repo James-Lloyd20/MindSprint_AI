@@ -11,7 +11,6 @@ public class TrashPurgeService(AppDbContext db, TimeProvider clock, ILogger<Tras
     public async Task<PurgeCounts> RunAsync(CancellationToken cancellationToken = default)
     {
         var cutoff = clock.GetUtcNow().UtcDateTime.AddDays(-30);
-        // Giữ khóa đọc/khoảng khóa đến commit; FK Restrict là hàng rào cuối nếu có tham chiếu mới.
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
         var conversations = db.AiConversations.Where(c => c.DeletedAt <= cutoff);
         var messages = db.AiMessages.Where(m => conversations.Any(c => c.Id == m.ConversationId));
@@ -27,7 +26,6 @@ public class TrashPurgeService(AppDbContext db, TimeProvider clock, ILogger<Tras
             && !db.ContentReports.Any(r => r.StudySetId == s.Id)
             && !db.AiConversations.Any(c => c.StudySetId == s.Id));
         var setIds = await safeSets.Where(s => s.DeletedAt < cutoff).Select(s => s.Id).ToListAsync(cancellationToken);
-        // Một quiz chưa từng giao vẫn dọn được khi bộ học còn chứa quiz khác đã giao.
         var safeQuizzes = db.Quizzes.IgnoreQueryFilters().Where(q => q.EverAssignedAt == null && q.ArchivedAt == null
             && !db.Assignments.Any(a => a.QuizId == q.Id)
             && !db.AttemptQuestions.Any(aq => aq.Question.QuizId == q.Id)
@@ -66,7 +64,7 @@ public sealed class TrashPurgeWorker(IServiceScopeFactory scopes, TimeProvider c
         using var timer = new PeriodicTimer(TimeSpan.FromDays(1), clock);
         while (!stoppingToken.IsCancellationRequested)
         {
-            using var run = new WorkerRun(logger, nameof(TrashPurgeWorker)); // (NK1)
+            using var run = new WorkerRun(logger, nameof(TrashPurgeWorker));
             try
             {
                 using var scope = scopes.CreateScope();

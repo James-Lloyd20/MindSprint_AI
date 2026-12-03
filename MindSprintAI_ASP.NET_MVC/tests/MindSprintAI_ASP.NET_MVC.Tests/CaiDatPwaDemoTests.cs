@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Controllers;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Trang Cài đặt + PWA + đăng nhập demo chuyển từ MindSprint-AI-D-n.
 public class CaiDatPwaDemoTests
 {
     private static string Read(string path) => File.ReadAllText(Path.Combine(Tang8PureTests.Root, path));
@@ -12,8 +11,8 @@ public class CaiDatPwaDemoTests
     [Theory]
     [InlineData(true, "127.0.0.1", true)]
     [InlineData(true, "::1", true)]
-    [InlineData(true, "203.0.113.5", false)]   // máy khác dù đang chạy thử
-    [InlineData(false, "127.0.0.1", false)]    // bản thật không bao giờ có demo
+    [InlineData(true, "203.0.113.5", false)]
+    [InlineData(false, "127.0.0.1", false)]
     public void DemoChiTrenMayDangChayThu(bool development, string address, bool allowed) =>
         Assert.Equal(allowed, AccountController.CanUseDemo(development, IPAddress.Parse(address)));
 
@@ -22,8 +21,8 @@ public class CaiDatPwaDemoTests
     {
         var sw = Read("wwwroot/sw.js");
         Assert.Contains("request.mode === 'navigate'", sw);
-        Assert.Contains("fetch(request).catch(() => caches.match(OFFLINE))", sw); // trang luôn lấy từ mạng
-        Assert.Matches(@"\^\\/\(css\|js\|lib\|img\)\\/", sw);                       // chỉ lưu đệm tệp tĩnh
+        Assert.Contains("fetch(request).catch(() => caches.match(OFFLINE))", sw);
+        Assert.Matches(@"\^\\/\(css\|js\|lib\|img\)\\/", sw);
         Assert.Contains("if (request.method !== 'GET') return;", sw);
         using var manifest = JsonDocument.Parse(Read("wwwroot/manifest.webmanifest"));
         foreach (var icon in manifest.RootElement.GetProperty("icons").EnumerateArray())

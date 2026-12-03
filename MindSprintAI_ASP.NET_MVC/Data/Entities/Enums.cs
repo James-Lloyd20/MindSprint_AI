@@ -1,7 +1,5 @@
 namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 
-// Giá trị số cố định (ERD mục 0): chỉ thêm giá trị mới vào cuối, không đổi số cũ.
-
 public enum UserMode { Learner = 1, Lecturer = 2 }
 
 public enum ClassJoinPolicy { Immediate = 1, RequireApproval = 2 }
@@ -29,7 +27,7 @@ public enum BlankScoring { AllOrNothing = 1, PerBlank = 2 }
 
 public enum AssignmentMode { Practice = 1, Test = 2 }
 
-public enum AssignmentForm { QuizOnly = 1, FlashcardOnly = 2, Combined = 3, Document = 4 }   // Document: bài làm theo đề tài liệu (GV tải đề, chấm tay)
+public enum AssignmentForm { QuizOnly = 1, FlashcardOnly = 2, Combined = 3, Document = 4 }
 
 public enum RequiredParts { Quiz = 1, Flashcards = 2, Both = 3 }
 
@@ -88,7 +86,7 @@ public enum AttemptEndReason
     RemovedFromClass = 5,
     FinishedAfterMastery = 6,
     HiddenByAdmin = 7,
-    ScreenLeaveLimit = 8 // (H8)
+    ScreenLeaveLimit = 8
 }
 
 public enum AttemptQuestionState { Unanswered = 1, Answered = 2, LockedTimeout = 3, ResetByEdit = 4 }

@@ -8,12 +8,7 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public static class AccountRateLimits
 {
-    // Người dùng chốt 13/11/2026: cả giảng đường dùng chung Wi-Fi trường = một địa chỉ mạng. Các bước vào tài khoản
-    // (đăng nhập, đăng ký, quên mật khẩu, bước 2, Google, Passkey) có hạn rộng theo địa chỉ mạng để cả lớp vào cùng lúc được;
-    // hạn chặt tính theo từng email. Chống đoán mật khẩu theo từng tài khoản (5 lần sai → xác minh, 10 lần → khóa 15 phút) giữ nguyên.
     public const string EntryPolicy = "account-entry";
-    // Vào lớp/bài bằng mã (người dùng chốt 13/11/2026 sau thử tải: 651 khách chung một Wi-Fi đều vào được ở mức 1000/phút).
-    // Chống dò mã vẫn do JoinCodeGuardService (theo trình duyệt 10 lần, theo khu vực mạng 50 lần).
     public const string JoinCodePolicy = "join-code";
     public const int EntryPerMinute = 1000, PerEmailPerMinute = 30;
     public const string EmailBusy = "Email này vừa được thử quá nhiều lần trong một phút. Vui lòng chờ một phút rồi thử lại.";
@@ -22,11 +17,10 @@ public static class AccountRateLimits
         RateLimitPartition.GetFixedWindowLimiter(email, _ => new FixedWindowRateLimiterOptions
         { PermitLimit = PerEmailPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
 
-    // shortcut: đếm trong bộ nhớ (mất khi khởi động lại, một máy chủ); đủ cho chặn dồn dập vài phút, giống các hạn theo phút khác.
     public static bool TryEmail(string? email)
     {
         var key = (email ?? "").Trim().ToUpperInvariant();
-        if (key.Length == 0) return true; // form trống đã bị kiểm lỗi ở bước sau
+        if (key.Length == 0) return true;
         using var lease = EmailLimiter.AttemptAcquire(key);
         return lease.IsAcquired;
     }
@@ -65,7 +59,7 @@ public static class AccountRateLimits
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         if (address.AddressFamily != AddressFamily.InterNetworkV6) return address.ToString();
         var bytes = address.GetAddressBytes();
-        Array.Clear(bytes, 8, 8); // IPv6 dùng chung hạn trong /64; IPv4 vẫn theo từng địa chỉ.
+        Array.Clear(bytes, 8, 8);
         return new IPAddress(bytes).ToString();
     }
 

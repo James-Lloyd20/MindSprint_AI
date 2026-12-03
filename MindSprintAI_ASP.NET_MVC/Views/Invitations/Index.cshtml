@@ -6,7 +6,6 @@
 <h2 class="h5">Lời mời dành cho tôi</h2>
 @if (Model.Received.Count == 0)
 {
-    @* Người mở email lời mời nhưng đăng nhập sai tài khoản chỉ thấy danh sách trống: nói rõ đang tìm theo email nào. *@
     <div class="text-muted mb-3">
         @if (!Model.EmailConfirmed) { <p class="mb-1">Email của bạn (<b>@Model.Email</b>) chưa được xác minh, nên lời mời gửi tới email này chưa hiện. Hãy mở thư xác minh trong hộp thư rồi quay lại trang này.</p> }
         else { <p class="mb-1">Không có lời mời nào đang chờ gửi tới <b>@Model.Email</b>.</p> }

@@ -26,7 +26,6 @@ public class Flashcard
     public int OrderIndex { get; set; }
     public string Front { get; set; } = "";
     public string Back { get; set; } = "";
-    // "Ví dụ minh họa" của thẻ nhóm (không bắt buộc), hiện dưới mặt sau.
     public string? Example { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? EditedAt { get; set; }
@@ -38,7 +37,6 @@ public enum FlashcardMode { Traditional = 0, SpacedRepetition = 1, LearnerChoice
 
 public class FlashcardProgress
 {
-    // (D3a) null = dòng cũ đã đánh giá truyền thống; false = chỉ mới học SRS.
     public bool? HasTraditionalRating { get; set; }
     public DateTime? TraditionalReviewedAt { get; set; }
     public int? SrsBox { get; set; }

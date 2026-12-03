@@ -25,13 +25,12 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-[Collection("db")] // dùng Harness (DB thật): không chạy song song với test DB.
+[Collection("db")]
 public class Tang6aPureTests
 {
     [Fact]
     public async Task CookieIdentityPendingNamPhutKhongCanKetNoiDb()
     {
-        // Chỉ dựng Identity store; không gọi UserAsync hay bất kỳ truy vấn DB nào.
         using var h = new Harness(); using var identity = new SafetyIdentity(h);
         var user = new ApplicationUser { Id = "cookie-only", SecurityStamp = "stamp-current" };
         await TwoFactorService.BeginAsync(identity.SignIn, user, true, "/Account", h.Clock.GetUtcNow());
@@ -100,12 +99,10 @@ public class Tang6aPureTests
     }
 }
 
-// Cookie handler thật, mỗi yêu cầu có scope mới; chỉ DB tests mới tạo fixture này.
 internal sealed class TwoFactorIdentity : IDisposable
 {
     private readonly ServiceProvider provider;
     private IServiceScope scope;
-    // (T7) harness mô phỏng cookie do LearnDeviceMiddleware cấp trước luồng đăng nhập.
     public Dictionary<string, string> Cookies { get; } = new() { [LearnDevice.CookieName] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
     public DefaultHttpContext Http { get; private set; } = null!;
     public UserManager<ApplicationUser> Users => scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -143,7 +140,7 @@ internal sealed class TwoFactorIdentity : IDisposable
         if (passkeyHandler != null) services.AddSingleton(passkeyHandler);
         services.AddScoped<PasskeyService>();
         services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, GuestClaimsFactory>();
-        services.AddDeviceSessions(); // (T7) dùng cùng validator/refresh với Program.cs.
+        services.AddDeviceSessions();
         services.Configure<SecurityStampValidatorOptions>(o =>
         {
             o.ValidationInterval = TimeSpan.FromMinutes(1);
@@ -198,8 +195,6 @@ internal sealed class TwoFactorIdentity : IDisposable
         var key = (await Users.GetAuthenticatorKeyAsync(user))!;
         return await TwoFactor.ConfirmSetupAsync(user.Id, Totp(key), "https://localhost/Account");
     }
-    // RFC 6238: tạo mã độc lập để kiểm provider Identity, không dùng mã giả trong test.
-    // stepOffset: bước 30 giây lệch so với hiện tại (mã đã dùng ở bước này thì lần sau cần bước mới hơn, Identity nhận tới +2).
     public static string Totp(string base32, int stepOffset = 0)
     {
         var bits = string.Concat(base32.Select(c => Convert.ToString("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".IndexOf(c), 2).PadLeft(5, '0')));
@@ -245,8 +240,6 @@ public class Tang6aTests
         }
     }
 
-    // Lỗi thật khi thử trình duyệt: mở lại trang thiết lập sau khi đã bật → BusinessExceptionFilter quay về Referer
-    // (chính trang này) → vòng chuyển hướng vô tận.
     [Fact]
     public async Task MoLaiTrangThietLapKhiDaBatVeTaiKhoanKhongLap()
     {
@@ -280,7 +273,7 @@ public class Tang6aTests
         await i.NextAsync();
         Assert.NotNull(await i.SignIn.GetTwoFactorAuthenticationUserAsync());
         string code;
-        if (method == "app") code = TwoFactorIdentity.Totp((await i.Users.GetAuthenticatorKeyAsync(user))!, 1); // mã bước hiện tại đã dùng khi thiết lập
+        if (method == "app") code = TwoFactorIdentity.Totp((await i.Users.GetAuthenticatorKeyAsync(user))!, 1);
         else if (method == "email") { await i.TwoFactor.SendEmailAsync(user.Id); code = i.EmailCode(); }
         else code = codes[0];
         controller = i.Controller();
@@ -348,7 +341,6 @@ public class Tang6aTests
         Assert.False(await i.TwoFactor.VerifyLoginAsync(pending, "email", second));
         h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(1); await i.TwoFactor.SendEmailAsync(user.Id); var expired = i.EmailCode();
         h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(5);
-        // Phiên mới để kiểm riêng hạn mã email, không lẫn hạn pending.
         await i.Login.LoginAsync(user.Email!, "Valid123!", false, null, null); await i.NextAsync();
         Assert.False(await i.TwoFactor.VerifyLoginAsync((await i.TwoFactor.PendingAsync())!, "email", expired));
     }
@@ -372,7 +364,7 @@ public class Tang6aTests
         else await AdminService.BootstrapAsync(h.Db, [user.Email!]);
         called = false; await gate.InvokeAsync(i.Http, i.Users);
         Assert.False(called); Assert.Contains("SetupAuthenticator", i.Http.Response.Headers.Location.ToString());
-        Assert.True((await i.Login.LoginAsync(user.Email!, "Valid123!", false, null, null)).Succeeded); // cho vào thiết lập
+        Assert.True((await i.Login.LoginAsync(user.Email!, "Valid123!", false, null, null)).Succeeded);
         Assert.False(await i.TwoFactor.EmailAllowedAsync(user));
         await Assert.ThrowsAsync<ForbiddenException>(() => i.TwoFactor.SendEmailAsync(user.Id));
         await Assert.ThrowsAsync<BusinessException>(() => i.TwoFactor.ChangeAsync(user.Id, TwoFactorChange.DisableEmail, "Valid123!", null, AccountUrl));
@@ -384,12 +376,10 @@ public class Tang6aTests
         Assert.True((await i.Login.LoginAsync(user.Email!, "Valid123!", false, null, null)).RequiresTwoFactor);
         await i.NextAsync();
         Assert.IsType<LocalRedirectResult>(await i.Controller().LoginTwoFactor("recovery", codes[0], i.TwoFactor));
-        Assert.Contains(i.Http.Response.Headers.SetCookie, c => c!.StartsWith("Identity.TwoFactorRememberMe=;")); // .NET 10 không còn tiền tố ".AspNetCore."
+        Assert.Contains(i.Http.Response.Headers.SetCookie, c => c!.StartsWith("Identity.TwoFactorRememberMe=;"));
         called = false; await gate.InvokeAsync(i.Http, i.Users); Assert.True(called);
     }
 
-    // Người dùng chốt 2026-11-06: không có "nhớ máy". Cookie nhớ máy hợp lệ còn sót (bản trước) cũng không bỏ qua lớp 2,
-    // và bị xóa khi đăng nhập xong.
     [Fact]
     public async Task KhongNhoMayCookieCuVanPhaiNhapMa()
     {
@@ -404,27 +394,23 @@ public class Tang6aTests
         Assert.DoesNotContain("rememberBrowser", view); Assert.DoesNotContain("Nhớ máy", WebUtility.HtmlDecode(view));
     }
 
-    // Lỗi thật khi thử 2 cửa sổ: cùng một mã app vào được 2 lần. Mỗi bước 30 giây chỉ dùng một lần, không nhận bước cũ hơn.
     [Fact]
     public async Task MaAppChiDungMotLanVaKhongNhanMaCuHon()
     {
-        // Mã app đổi theo khung 30 giây của đồng hồ thật: khung đổi giữa các dòng dưới thì "mã thiết lập" thành mã mới và test
-        // hỏng ngẫu nhiên (gặp 15/11/2026). Đang ở 5 giây cuối khung thì chờ sang khung mới rồi mới chạy.
         while (DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30 >= 25) await Task.Delay(250);
         using var h = new Harness(); using var i = new TwoFactorIdentity(h); var user = await i.PrepareAsync(h);
-        await i.EnableAppAsync(user); // đã dùng mã của bước hiện tại để xác nhận
+        await i.EnableAppAsync(user);
         var key = (await i.Users.GetAuthenticatorKeyAsync(user))!;
         PendingTwoFactor Pending() => new(user, false, "/", h.Clock.GetUtcNow().AddMinutes(5), user.SecurityStamp!);
-        Assert.False(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key))); // mã xác nhận thiết lập
+        Assert.False(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key)));
         Assert.True(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key, 1)));
-        Assert.False(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key, 1))); // dùng lại
-        Assert.False(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key, -1))); // cũ hơn
+        Assert.False(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key, 1)));
+        Assert.False(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key, -1)));
         Assert.True(await i.TwoFactor.VerifyLoginAsync(Pending(), "app", TwoFactorIdentity.Totp(key, 2)));
         Assert.Equal(TwoFactorService.MatchedStep(key, TwoFactorIdentity.Totp(key, 1), DateTimeOffset.UtcNow),
             DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 + 1);
     }
 
-    // Người dùng yêu cầu 2026-11-06: khóa app xác thực không được nằm dạng rõ trong DB.
     [Fact]
     public async Task KhoaAppXacThucMaHoaTrongDbVaKhoaCuDangRoBiBoQua()
     {
@@ -433,14 +419,10 @@ public class Tang6aTests
         var key = (await i.Users.GetAuthenticatorKeyAsync(user))!;
         var row = h.Db.UserTokens.Single(t => t.UserId == user.Id && t.LoginProvider == "[AspNetUserStore]" && t.Name == "AuthenticatorKey");
         Assert.DoesNotContain(key, row.Value!); Assert.StartsWith("CfDJ8", row.Value);
-        // Mã TOTP vẫn tính được từ khóa đã giải mã.
         Assert.True(await i.Users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, TwoFactorIdentity.Totp(key)));
-        // Khóa lưu dạng rõ (trước khi mã hóa) không giải mã được → coi như chưa có app, không ném lỗi.
         row.Value = key; await h.Db.SaveChangesAsync();
         Assert.Null(await i.Users.GetAuthenticatorKeyAsync(user));
         Assert.False(await TwoFactorService.HasAuthenticatorAsync(i.Users, user));
-        // Lỗi thật khi thử trình duyệt: mở trang thiết lập tạo key mới nhưng cờ xác nhận của key cũ còn lại
-        // → key chưa ai quét được coi là app đã bật, Admin qua cổng /Admin. Cờ gắn với đúng key nên phải vẫn là false.
         await i.TwoFactor.SetupAsync(user.Id);
         Assert.NotNull(await i.Users.GetAuthenticatorKeyAsync(user));
         Assert.False(await TwoFactorService.HasAuthenticatorAsync(i.Users, user));

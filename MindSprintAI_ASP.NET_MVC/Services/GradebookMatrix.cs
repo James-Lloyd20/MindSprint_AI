@@ -21,7 +21,6 @@ public partial class GradebookService
             .OrderBy(q => q.OrderIndex).Select(q => new { q.Id, q.OrderIndex, q.Prompt, q.Type }).ToListAsync();
         var regrades = await db.Regrades.AsNoTracking().Where(r => r.AssignmentId == assignmentId).ToListAsync();
         questions = questions.Where(q => !regrades.Any(r => r.QuestionId == q.Id && r.Method == RegradeMethod.Cancel)).ToList();
-        // One joined read for all learners/attempts/questions/submissions; never query in a row loop.
         var attempts = await db.Attempts.AsNoTrackingWithIdentityResolution().AsSingleQuery()
             .Include(a => a.Participant).Include(a => a.Questions).ThenInclude(q => q.Submissions)
             .Where(a => a.Participant.AssignmentId == assignmentId && !a.Participant.IsStranger && a.Kind != AttemptKind.SelfReview)
@@ -69,7 +68,6 @@ public partial class GradebookService
         {
             var all = byUser[row.UserId].ToList();
             var learner = all.Where(a => a.Status != AttemptStatus.Cancelled).OrderBy(a => a.AttemptNumber).ToList();
-            // Mốc đã đạt được giữ sau hủy lượt; thiếu dữ liệu so sánh thì không vẽ tiến bộ giả.
             if (all.Any(a => a.Participant.MasteryReached) && learner.Count == 0) return null;
             if (learner.Count == 0) continue;
             var initial = learner[0];

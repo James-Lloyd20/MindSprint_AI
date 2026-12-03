@@ -110,7 +110,7 @@ public class Tang4ViewTests
         Assert.Contains("Không chấm điểm", html); Assert.DoesNotContain("0/0", html);
         Assert.DoesNotContain("Chờ giảng viên công bố điểm", html);
         if (page != "Details") { Assert.DoesNotContain("0%", html); Assert.DoesNotContain("100%", html); }
-        else Assert.Contains("<td>Không chấm điểm</td>", html); // mốc 80/90/100% trong form setting không phải điểm khảo sát.
+        else Assert.Contains("<td>Không chấm điểm</td>", html);
         if (page is "Review" or "Attempt") Assert.DoesNotContain("bg-danger", html);
     }
 

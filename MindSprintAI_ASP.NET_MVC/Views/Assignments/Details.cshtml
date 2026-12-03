@@ -51,7 +51,6 @@ else
 @{ var paper = a.Form == AssignmentForm.Document; }
 @if (paper)
 {
-    @* Bài làm theo đề tài liệu: đề + lối vào trang chấm; đổi đề chỉ trước khi bấm Bắt đầu. *@
     <section class="flat-section mb-3" aria-labelledby="paper-panel-title">
         <h2 class="section-head" id="paper-panel-title"><span class="section-icon"><icon name="file-text" /></span>Đề bài và bài nộp</h2>
         <p>Đề: <a asp-controller="Papers" asp-action="Exam" asp-route-id="@a.Id" target="_blank" rel="noopener">@a.PaperFileName</a> · tải lên @VnTime.Format(a.PaperUploadedAt)</p>
@@ -386,7 +385,6 @@ else
     }
 }
 
-
 @if (Model.RegradeQuestions.Count > 0)
 {
     <div class="flat-section mt-3"><h2 class="h5">Chấm lại trong bài giao này</h2>
@@ -432,8 +430,6 @@ else
 {
     <div class="empty-state"><span class="section-icon"><icon name="check" /></span><p>Chưa có việc cần chấm lại hay công bố.</p></div>
 }
-
-
 
 </div>
 </div>

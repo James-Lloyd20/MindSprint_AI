@@ -54,10 +54,8 @@ public sealed class AiAssistantService(AppDbContext db, TimeProvider clock, User
         catch (BusinessException ex) { return new(false, ex.Message, hasKey, false, true); }
         var source = await db.SourceTexts.AnyAsync(s => s.StudySetId == SetId(a) && s.Content != "");
         var refusal = await RefusalAsync(a, userId);
-        // Pháp lý C5: key lưu trước khi có thông báo thì ẩn ô hỏi và nhắc đồng ý (UseAsync cũng chặn ở bước gửi).
         if (refusal == null && await keys.NoticeAcceptedAsync(userId) == false)
             return new(false, UserApiKeyService.AiNoticeMissing, hasKey, source);
-        // Allowed = quyền hỏi theo bài giao; thiếu key báo riêng qua HasKey để nút vẫn là "Hỏi trợ lý" kèm hướng dẫn lấy key.
         return new(refusal == null && source, refusal ?? (!source ? "Bộ học chưa có văn bản nguồn." : !hasKey ? "Nhập API key Gemini để dùng trợ lý" : null), hasKey, source);
     }
 
@@ -90,7 +88,6 @@ public sealed class AiAssistantService(AppDbContext db, TimeProvider clock, User
             var attempt = await attempts.GetForLearnerAsync(attemptId.Value, userId);
             if (attempt.Participant.AssignmentId != id) throw new ForbiddenException();
             var aq = attempt.Questions.SingleOrDefault(q => q.QuestionId == questionId) ?? throw new ForbiddenException();
-            // Dùng chính projection trả cho Razor, kể cả 68, câu có giờ riêng và câu chưa trả lời.
             var projected = (await attempts.GetPlayQuestionsAsync(attempt, userId)).SingleOrDefault(q => q.Id == aq.Id);
             if (projected == null || projected.BodyHidden) throw new BusinessException("Câu này chưa mở nên chưa hỏi được. Hãy mở câu đó trong bài trước.");
             context = VisibleContext(projected);
@@ -98,11 +95,9 @@ public sealed class AiAssistantService(AppDbContext db, TimeProvider clock, User
         var chunks = SourceGrounding.Select(source.Content, question, context?.Prompt);
         var key = await keys.UseAsync(userId);
         var answer = await gemini.AskAsync(key, chunks, question, context, cancellationToken);
-        // Không để một dịch vụ ngoài phản chiếu key vào lịch sử hay phản hồi.
         if (answer.Answer.Contains(key, StringComparison.Ordinal) || answer.Citations.Any(c => c.Quote?.Contains(key, StringComparison.Ordinal) == true))
             throw new BusinessException("Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại.");
         var grounded = SourceGrounding.Validate(answer, chunks, question);
-        // Kiểm lại sau mạng: setting/khóa thi/quyền có thể đổi trong lúc chờ Gemini (tối đa GeminiClient.AskTimeout).
         db.ChangeTracker.Clear();
         a = await AssignmentAsync(id, userId); await EnsureContentAsync(a, userId);
         refusal = await RefusalAsync(a, userId); if (refusal != null) throw new BusinessException(refusal);
@@ -183,7 +178,6 @@ public sealed class AiAssistantService(AppDbContext db, TimeProvider clock, User
             select new { m.QuestionId, c.UserId }).ToListAsync();
         var ids = rows.Where(r => r.QuestionId != null).Select(r => r.QuestionId!.Value).Distinct().ToList();
         var orders = await db.Questions.IgnoreQueryFilters().Where(q => ids.Contains(q.Id)).Select(q => new { q.Id, q.OrderIndex }).ToDictionaryAsync(q => q.Id, q => q.OrderIndex + 1);
-        // 76C, cách C (người dùng chốt 2026-11-06): đếm chính xác, không ngưỡng; không trả tên/nội dung.
         return rows.GroupBy(r => r.QuestionId).OrderBy(g => g.Key).Select(g => new AiQuestionStat(g.Key,
             g.Key == null ? "không gắn câu" : $"Câu {orders.GetValueOrDefault(g.Key.Value)}", g.Count().ToString())).ToList();
     }

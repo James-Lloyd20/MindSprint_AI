@@ -1,4 +1,3 @@
-/* DESIGN.md tokens; Bootstrap continues to own component behavior. */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -7,10 +6,6 @@
   --display-size: 3.5rem; --display-leading: 1.05; --display-tracking: -.03em;
   --headline-lg-size: 2.25rem; --headline-lg-leading: 1.1; --headline-lg-tracking: -.02em;
 }
-/* Bảng màu giao diện nhóm MindSprint ĐANG CHẠY (MindSprint-AI-D-n nhánh main, frontend/ui-refresh.css 02–04/11/2026:
-   "white, soft lime and pale peach"; file này đè tokens.css cam cũ 06/10). Tên biến giữ từ QuizEdu để không sửa view:
-   --acid = màu nhấn chính (xanh chanh), --accent-ink = chữ/icon nhấn (xanh rêu), --blue = màu link, --pink = hồng đào nhạt,
-   --ink = chữ đậm, --line = viền mảnh, --elev-* = bóng mềm. */
 :root, [data-bs-theme="light"] {
   color-scheme: light;
   --bg: #FFFEFA; --surface: #FFFEFA; --muted: #F0F0E9; --sidebar-bg: #FCFBF8;
@@ -23,8 +18,7 @@
   --pink: #FFF0E9; --purple: #E9E9F5; --sky: #E9E9F5; --blue: #526D31; --on-blue: #FFFFFF;
   --pastel-a: linear-gradient(135deg, #F2F6E7, #FBF8E9); --pastel-b: linear-gradient(135deg, #FFF0E9, #FFFEFA); --pastel-c: linear-gradient(135deg, #E9E9F5, #F3F2FA);
   --ok: #D9EBBD; --warn: #F1CDBB; --bad: #F3C9C2; --focus: #78964E;
-  /* Màu trạng thái là nền, chữ trên đó luôn đậm. */
-  --ok-text: #55763C; --warn-text: #9A5B3F; --bad-text: #AD4D45; /* đỏ đậm hơn nhóm một chút: chữ đỏ đạt ≥ 4,5:1 trên mọi nền sáng */ --sage: #7E9A67;
+  --ok-text: #55763C; --warn-text: #9A5B3F; --bad-text: #AD4D45; --sage: #7E9A67;
   --btn-main-bg: #C7E977; --btn-main-fg: #24321D; --btn-main-hover: #BCE365;
   --btn-shadow: 0 6px 16px rgba(166, 202, 92, .22); --btn-shadow-hover: 0 9px 22px rgba(166, 202, 92, .29);
   --alert-ok-bg: #EEF6D9; --alert-ok-line: #DCE8C2; --alert-warn-bg: #FFF0E9; --alert-warn-line: #F1CDBB;
@@ -145,7 +139,6 @@ img, svg, video, canvas { max-width: 100%; }
   .account-menu { flex: 0 1 176px; min-width: 100px; }
   .theme-toggle { order: 2; }
 }
-/* Đang bật tối: nền nhạt, không tô Acid để không giống mục menu đang chọn. */
 .theme-toggle[aria-pressed="true"] { --bs-btn-bg: var(--muted); --bs-btn-color: var(--text); --bs-btn-hover-bg: var(--muted); --bs-btn-hover-color: var(--text); }
 .theme-toggle[aria-pressed="true"]::before { content: '✓ '; }
 .btn { --bs-btn-color: var(--text); --bs-btn-bg: var(--surface); --bs-btn-border-color: var(--line);
@@ -156,7 +149,6 @@ img, svg, video, canvas { max-width: 100%; }
   min-width: 44px; min-height: 48px; padding: 12px 20px; box-shadow: none; white-space: normal; overflow-wrap: anywhere; transition: background-color 120ms ease-out, box-shadow 120ms ease-out, transform 80ms ease-out; }
 .btn-sm { min-height: 40px; padding: 8px 14px; }
 .navbar .btn { min-height: 48px; padding: 10px 14px; font-size: .9375rem; line-height: 24px; }
-/* Nút chính như ui-refresh.css nhóm: xanh chanh + chữ xanh đậm + bóng xanh nhẹ, bo 13px. Nút phụ: mindsprint-pages-d.css. */
 .btn-primary { --bs-btn-bg: var(--btn-main-bg); --bs-btn-color: var(--btn-main-fg); --bs-btn-hover-bg: var(--btn-main-hover); --bs-btn-hover-color: var(--btn-main-fg);
   --bs-btn-border-color: transparent; --bs-btn-hover-border-color: transparent; --bs-btn-active-border-color: transparent; box-shadow: var(--btn-shadow); }
 .btn-primary:hover { box-shadow: var(--btn-shadow-hover); }
@@ -214,7 +206,6 @@ img, svg, video, canvas { max-width: 100%; }
 .badge { border: 1px solid var(--line); border-radius: 9999px; padding: 4px 8px; font-weight: 700; }
 .border-primary, .border-success, .border-warning, .border-danger, .border-info { border-color: var(--line) !important; }
 .alert { --bs-alert-color: var(--text); --bs-alert-bg: var(--muted); --bs-alert-border-color: var(--line); --bs-alert-link-color: inherit; --bs-alert-border-radius: 16px; --bs-alert-border: 1px solid var(--bs-alert-border-color); box-shadow: none; }
-/* Chế độ sáng: nền nhạt + viền theo màu trạng thái, chữ đậm (giao diện nhóm không dùng khối màu đặc cho thông báo). */
 .alert-success { --bs-alert-bg: var(--alert-ok-bg); --bs-alert-border-color: var(--alert-ok-line); }
 .alert-warning { --bs-alert-bg: var(--alert-warn-bg); --bs-alert-border-color: var(--alert-warn-line); }
 .alert-danger { --bs-alert-bg: var(--alert-bad-bg); --bs-alert-border-color: var(--alert-bad-line); }
@@ -243,7 +234,6 @@ img, svg, video, canvas { max-width: 100%; }
 .progress { --bs-progress-bg: var(--muted); --bs-progress-bar-bg: var(--acid); --bs-progress-bar-color: var(--on-acid); --bs-progress-bar-transition: none; border: 1px solid var(--line); }
 progress { accent-color: var(--acid); max-width: 100%; }
 summary { cursor: pointer; padding: 10px; border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--elev-1); }
-/* Mục gập kiểu liên kết (chữ xanh, vd. "Chấm lại câu này") không đóng khung như nút, tránh cảm giác "thẻ trong thẻ". */
 summary.text-primary { border: 0; box-shadow: none; padding: 10px 0; text-decoration: underline; }
 .mindsprint-footer { margin-top: 48px; padding: 48px 0 calc(48px + var(--safe-bottom)); background: var(--footer-bg); color: var(--footer-fg); border-top: 1px solid var(--line); }
 .mindsprint-footer a { color: var(--footer-fg); display: inline-block; padding-block: 8px; }
@@ -269,7 +259,7 @@ summary.text-primary { border: 0; box-shadow: none; padding: 10px 0; text-decora
 .play-top { position: sticky; top: calc(16px + var(--safe-top)); z-index: 1010; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--elev-2); }
 body:has(#play) .mindsprint-header { position: static; }
 #play .question { font-size: 1.125rem; }
-#play.is-offline > :not(.offline-cover):not(.play-top) { visibility: hidden; } /* (H9) mất mạng: che đề, giữ thanh đồng hồ */
+#play.is-offline > :not(.offline-cover):not(.play-top) { visibility: hidden; }
 .question .option { padding: 16px; border-style: solid; }
 .question .option.btn-secondary { border-style: double; border-width: 4px; }
 .question .option.btn-secondary::before { content: '● '; }
@@ -303,7 +293,6 @@ body:has(#play) .mindsprint-header { position: static; }
 .fade, .collapsing, .modal.fade .modal-dialog, .progress-bar, .form-switch .form-check-input { transition: none; }
 .mindsprint-still *, .mindsprint-still *::before, .mindsprint-still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 .mindsprint-still .btn:active { transform: none; }
-/* Shared rhythm and hierarchy; dense lists and tables retain their small controls. */
 h1.h3, h1.h4, h1.h5 { font-size: 2.25rem; }
 main h2:not([class]), main .h2:not(h1) { font-size: 1.5rem; }
 main h2 { margin-block: 32px 16px; }
@@ -322,8 +311,6 @@ main > :is(.card, section, form, .list-group).mb-3 { margin-bottom: 24px !import
 .auth-photo .study-photo { aspect-ratio: 4 / 5; object-fit: cover; object-position: left; }
 .photo-credit { margin-top: 16px; padding: 8px; }
 .home-photo-credits { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
-/* One container inherited from the layout; each section has one content group. */
-/* The kit's clone/rail and return-to-home logic, without its mask or layout animation. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     @media (hover: hover) and (pointer: fine) {
@@ -343,7 +330,6 @@ main > :is(.card, section, form, .list-group).mb-3 { margin-bottom: 24px !import
   .theme-label-short { display: inline; }
   .navbar-brand { font-size: 1.5rem; }
 }
-/* Short laptops: keep the first task and its action within the visible screen. */
 @media (min-width: 992px) and (max-height: 800px) {
   .navbar { padding-block: 8px; }
   .auth-form { padding-block: 8px; }
@@ -390,29 +376,19 @@ main > :is(.card, section, form, .list-group).mb-3 { margin-bottom: 24px !import
   .btn:active, .study-card { transform: none !important; }
 }
 
-/* Bề mặt trình duyệt theo bảng màu (impeccable craft-floor: selection, caret, scrollbar, số trong bảng). */
 ::selection { background: var(--acid); color: var(--on-acid); }
 input, textarea, [contenteditable] { caret-color: var(--focus); }
 html { scrollbar-color: var(--ink) var(--muted); }
 .table, [role="timer"], .join-code { font-variant-numeric: tabular-nums; }
-
-/* Trang giới thiệu (2026-11-09, người dùng chọn: xấp câu hỏi quiz + điện thoại lướt ôn + bảng theo dõi). */
-
-
-
-
-
 
 @media (max-width: 991.98px) {
 }
 @media (max-width: 639.98px) {
 }
 
-/* Nhịp trang: chỉ màn đầu cao theo màn hình; các phần sau cao theo nội dung (tránh khoảng trống chết). */
 @media (max-width: 639.98px) {
 }
 
-/* Bài của tôi (2026-11-09): bài cần làm gấp nhất nổi bật, nhóm Cần làm / Đã xong. */
 .learn-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
 .learn-head .mindsprint-title { font-size: clamp(2rem, 3.5vw, 2.75rem); letter-spacing: -.035em; }
 .learn-summary { font-size: 1.125rem; color: var(--text-muted); }
@@ -433,7 +409,6 @@ html { scrollbar-color: var(--ink) var(--muted); }
 .learn-card:hover { color: var(--text); transform: translate(-2px, -2px); box-shadow: var(--elev-2); }
 .learn-card:active { transform: translate(4px, 4px); box-shadow: none; }
 .learn-card.is-test { border-top-width: 6px; border-top-color: var(--blue); }
-/* Bài quá hạn: viền đứt, không dùng mờ (opacity) để chữ vẫn đủ tương phản. */
 .learn-card.is-overdue { border-style: dashed; box-shadow: none; }
 .learn-clear { padding: 28px 32px; margin-bottom: 40px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--elev-3); }
 .learn-classes-link { margin: 0 0 40px; }
@@ -473,7 +448,6 @@ html { scrollbar-color: var(--ink) var(--muted); }
 .learn-card-when.is-soon { align-self: flex-start; margin-top: auto; padding: 2px 8px; border-radius: 6px; background: var(--warn); color: #202B3E; }
 .learn-card-when { margin-top: auto; }
 
-/* Lớp tôi dạy (2026-11-09): ô tạo lớp gọn, mỗi lớp một thẻ có chữ cái đầu tô màu. */
 .class-create { margin: 0 0 40px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--elev-2); --bs-gutter-x: 16px; }
 .class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
 .class-card { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: "ini name" "tags tags" "foot foot"; align-items: center; gap: 14px 16px; padding: 20px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--elev-2); text-decoration: none; transition: transform 120ms ease-out, box-shadow 120ms ease-out; }
@@ -491,11 +465,9 @@ html { scrollbar-color: var(--ink) var(--muted); }
 .class-empty b { display: block; font-size: 1.125rem; margin-bottom: 4px; }
 [data-bs-theme="dark"] .class-initial { filter: saturate(.75); }
 @media (prefers-reduced-motion: reduce) { .class-card { transition: none; } }
-/* Thẻ là liên kết: giữ bố cục riêng, không bị quy tắc chạm 44px trên điện thoại ép thành inline-block. */
 main a.learn-next, main a.class-card, main .learn-done-list a { display: grid; }
 main a.learn-card { display: flex; }
 
-/* Icon Lucide dùng chung (<icon name="…" />). */
 .icon, svg:has(> use[href^="#i-"]) { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.25em; }
 .btn .icon, .dropdown-item .icon { margin-right: 8px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; }
@@ -521,7 +493,6 @@ main a.learn-card { display: flex; }
 }
 .nav-short, .brand-short, .sidebar-toggle, .when-collapsed { display: none; }
 
-/* Thanh bên trái cho người đã đăng nhập, máy tính và laptop (≥ 992px). Dưới 992px giữ thanh trên. */
 @media (min-width: 992px) {
   .has-sidebar { --sb-w: 264px; --sb-gap: 16px; padding-left: calc(var(--sb-w) + var(--sb-gap) * 2 + var(--safe-left)); }
   :root[data-sidebar="collapsed"] .has-sidebar { --sb-w: 88px; }
@@ -549,7 +520,6 @@ main a.learn-card { display: flex; }
   .has-sidebar .mindsprint-footer { margin-left: calc(-1 * (var(--sb-w) + var(--sb-gap) * 2 + var(--safe-left))); padding-left: calc(var(--sb-w) + var(--sb-gap) * 2 + var(--safe-left)); }
   .has-sidebar body > .container, .has-sidebar > .container { max-width: 1180px; }
 
-  /* Thu gọn: chỉ còn icon; chữ vẫn được trình đọc màn hình đọc nhờ aria-label/title và lớp ẩn trực quan. */
   :root[data-sidebar="collapsed"] .has-sidebar .brand-full,
   :root[data-sidebar="collapsed"] .has-sidebar .theme-label-full,
   :root[data-sidebar="collapsed"] .has-sidebar .account-menu-toggle > .account-copy,
@@ -576,7 +546,6 @@ main a.learn-card { display: flex; }
 @media (prefers-reduced-motion: reduce) { .has-sidebar .mindsprint-header { transition: none; } }
 @media (min-width: 992px) { body.has-sidebar:has(#play) .mindsprint-header { position: fixed; } }
 
-/* Số liệu lớp (Codex) */
 .class-card { grid-template-areas: "ini name" "tags tags" "stats stats" "review review" "foot foot"; }
 .class-stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .class-review-parts { grid-area: review; font-size: .875rem; color: var(--text-muted); }
@@ -589,16 +558,12 @@ main a.learn-card { display: flex; }
   .has-sidebar .account-menu-toggle, .has-sidebar .theme-toggle, .has-sidebar .sidebar-toggle { min-width: 0; }
 }
 @media (min-width: 992px) { .has-sidebar .account-menu { min-width: 0; flex: none; } }
-/* Menu xổ trên thanh bên mở sang phải thanh (không bị cắt, không tràn khỏi màn hình). */
 @media (min-width: 992px) {
-  /* Thanh bên vẫn cuộn được khi màn hình thấp (16/11/2026: trước đây overflow: visible làm mất cuộn, mục cuối bị che);
-     menu xổ đặt position: fixed theo vị trí nút (js/site.js) nên không bị vùng cuộn cắt. */
   .has-sidebar .mindsprint-header .dropdown-menu { position: fixed !important; margin: 0; min-width: 240px; transform: none !important; }
-  .has-sidebar .mindsprint-header .navbar { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }   /* thanh cuộn mảnh, không ép chữ */
+  .has-sidebar .mindsprint-header .navbar { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .has-sidebar .nav-item.dropdown, .has-sidebar .account-menu { position: relative; }
 }
 
-/* Thu gọn: tên ngắn nhìn thấy, tên đầy đủ vẫn dành cho trình đọc màn hình. */
 @media (min-width: 992px) {
   :root[data-sidebar="collapsed"] .has-sidebar .navbar { padding-inline: 6px; }
   :root[data-sidebar="collapsed"] .has-sidebar .navbar > .container { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto minmax(0,1fr); }
@@ -621,8 +586,6 @@ main a.learn-card { display: flex; }
   :root[data-sidebar="collapsed"] .has-sidebar .navbar .nav-link.active { width: 56px; height: 56px; }
 }
 
-/* Học thẻ (rà soát 10/11): thẻ lớn giữa màn, mặt sau nền Acid (DESIGN.md mục Flashcard), nút đánh giá to,
-   đặt "Chưa nhớ" bên trái và "Đã nhớ" bên phải cho khớp hướng vuốt. */
 .fc-study { max-width: 760px; margin-inline: auto; }
 .fc-head { margin: 8px 0 20px; }
 .fc-title { font-size: clamp(1.75rem, 3.2vw, 2.5rem); letter-spacing: -.03em; margin: 0 0 12px; overflow-wrap: anywhere; }
@@ -632,7 +595,7 @@ main a.learn-card { display: flex; }
 .fc-history { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 4px; }
 .fc-note { margin: 10px 0 0; color: var(--text-muted); font-size: .9375rem; }
 .fc-stage { margin: 8px 0 16px; }
-.fc-position { margin: 0 0 12px; max-width: none; /* đoạn văn bị giới hạn bề rộng nên lệch khỏi tâm thẻ */ text-align: center; font: 700 .875rem var(--bs-font-sans-serif); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.fc-position { margin: 0 0 12px; max-width: none; text-align: center; font: 700 .875rem var(--bs-font-sans-serif); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
 .fc-card { min-height: clamp(280px, 48svh, 440px); justify-content: center; align-items: center; gap: 16px; padding: 40px 32px 32px; margin-bottom: 16px; text-align: center; border-radius: 20px; box-shadow: var(--elev-3); overflow: hidden; transition: transform 120ms ease-out; }
 .fc-badges { position: absolute; top: 14px; left: 16px; display: flex; gap: 6px; }
 .fc-front { margin: 0; font-size: clamp(1.5rem, 4vw, 2.5rem); font-weight: 700; line-height: 1.25; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -644,14 +607,12 @@ main a.learn-card { display: flex; }
 .fc-rate .btn-success { --bs-btn-bg: var(--on-acid); --bs-btn-color: var(--acid); --bs-btn-hover-bg: var(--on-acid); --bs-btn-hover-color: var(--acid); }
 .fc-help { color: var(--text-muted); font-size: .9375rem; }
 .fc-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-/* Chế độ tối: không dùng mảng Acid lớn; mặt sau nền dịu, viền Acid. */
 [data-bs-theme="dark"] .fc-back { background: var(--muted); color: var(--text); border-top-color: var(--acid); }
 @media (max-width: 575.98px) {
   .fc-card { padding: 36px 20px 24px; }
   .fc-back { margin: 8px -20px -24px; padding: 20px; }
 }
 
-/* Xem lại bài (rà soát 10/11): đáp án là ô có chữ cái A/B/C như màn làm bài, đúng/sai có nhãn chữ kèm màu. */
 .rv-options { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .rv-option { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .rv-letter { display: inline-grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--muted); font: 700 .9375rem var(--bs-font-sans-serif); }
@@ -663,13 +624,10 @@ main a.learn-card { display: flex; }
 .rv-option.is-wrong .rv-letter { background: var(--bad); color: var(--on-acid); }
 .rv-option.is-wrong { border-style: dashed; }
 .rv-option.is-picked .rv-letter { background: var(--acid); color: var(--on-acid); }
-/* Bài của tôi: thanh tiến độ từ số bài thật (đã xong / được giao), không số liệu bịa. */
 .learn-progress { max-width: 360px; height: 14px; margin-top: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); overflow: hidden; }
 .learn-progress-bar { display: block; width: var(--p); height: 100%; background: var(--acid); }
 .learn-progress-label { margin: 6px 0 0; font: 700 .8125rem var(--bs-font-sans-serif); letter-spacing: .06em; color: var(--text-muted); }
 
-/* ===== Khung giao diện nhóm MindSprint (frontend/index.html + ui-refresh.css): sidebar nền giấy sát mép trái, cao hết màn hình,
-   viền phải mảnh; tiêu đề nhóm mục Học tập / Tổ chức / Ứng dụng; mục đang chọn nền xanh chanh nhạt, chữ xanh rêu. ===== */
 .nav-heading { display: none; }
 .navbar-brand { font-size: 1.375rem; letter-spacing: -.02em; }
 @media (min-width: 992px) {
@@ -685,9 +643,7 @@ main a.learn-card { display: flex; }
   .has-sidebar .mindsprint-footer { margin-left: calc(-1 * (var(--sb-w) + var(--sb-pad) + var(--safe-left))); padding-left: calc(var(--sb-w) + var(--sb-pad) + var(--safe-left)); }
   :root[data-sidebar="collapsed"] .has-sidebar .nav-heading { display: none; }
 }
-/* Logo như nhóm: ô icon vuông 36px nền xanh nhạt, viền xanh nhạt, icon xanh rêu. */
 .navbar-brand { gap: 8px; }
-/* Header ứng dụng (người đã đăng nhập): ô tìm trang viên thuốc bên trái, nút icon tròn + tài khoản bên phải, vạch dưới mảnh. */
 .app-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 20px 0 16px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .app-search { position: relative; flex: 1 1 280px; max-width: 460px; margin: 0; }
 .app-search > .icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-muted); pointer-events: none; margin: 0; }
@@ -702,7 +658,6 @@ main a.learn-card { display: flex; }
 .app-topbar .account-menu-toggle .account-name { font-weight: 600; }
 .app-topbar .account-menu-toggle .account-mode { font-size: .8125rem; color: var(--text-muted); }
 .app-topbar .account-menu-toggle .nav-short { display: none; }
-/* Đáy sidebar: nút chính + link chính sách (chân trang website ẩn trong ứng dụng). */
 .sidebar-footer { display: none; }
 @media (min-width: 992px) {
   .has-sidebar .sidebar-footer { display: grid; gap: 12px; margin-top: auto; padding-top: 12px; }
@@ -716,14 +671,9 @@ main a.learn-card { display: flex; }
 .has-sidebar .mindsprint-footer .footer-columns { display: none; }
 .has-sidebar .mindsprint-footer:not(:has(.container:last-child > *)) { display: none; }
 
-/* ===== Bước 2: thành phần trong trang theo giao diện nhóm ===== */
-/* Tiêu đề trang lớn, đậm như "Trang chủ"/"Luyện Tập & Ôn Luyện" của nhóm; dòng mô tả ngay dưới màu xám.
-   Áp cho cả h1 gắn .h3/.h4 (trang con) để mọi trang cùng một cỡ tiêu đề. */
 main h1, main h1.h3, main h1.h4 { font-size: clamp(1.625rem, 2.6vw, 2.25rem); font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
 main h1 + p, main h1 + .text-muted, main .learn-head h1 + p { color: var(--text-muted); }
 main h2, main .h4, main .h5 { letter-spacing: -.01em; }
-/* Font + nền + sidebar như ui-refresh.css của nhóm: tiêu đề Manrope, nền có vệt xanh chanh (trên trái) + hồng đào (dưới phải),
-   sidebar nền giấy, logo trong ô icon vuông. */
 h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .navbar-brand, .display, .headline-lg { font-family: var(--font-heading); letter-spacing: -.03em; }
 body { background:
   radial-gradient(ellipse at 12% 14%, var(--wash-green), transparent 44%),
@@ -732,7 +682,6 @@ body { background:
 .navbar-brand .brand-icon { width: 36px; height: 36px; padding: 8px; border: 1px solid var(--accent-border); border-radius: 12px; background: var(--acid-soft); color: var(--accent-ink); }
 @media (min-width: 992px) { .has-sidebar .navbar { background: var(--sidebar-bg); box-shadow: 5px 0 26px rgba(26, 26, 46, .025); } }
 
-/* Trang Đăng nhập / Đăng ký theo hộp đăng nhập của bản nhóm (16/11/2026): một thẻ giữa trang. */
 .auth-shell { display: grid; place-items: start center; padding: 24px 0 40px; }
 .auth-card { width: min(440px, 100%); overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: 0 18px 48px var(--shadow), 0 2px 6px var(--shadow); }
 .auth-card-header { padding: 24px 24px 20px; border-bottom: 1px solid var(--line); background: linear-gradient(135deg, var(--acid-soft), var(--surface) 70%); }

@@ -3,7 +3,6 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Bản chụp câu lưu trong AttemptQuestion.SnapshotJson (31A): lịch sử luôn hiện đúng đề lúc làm.
 public record OptionSnapshot(int Id, int OrderIndex, string Text, bool IsCorrect);
 public record BlankSnapshot(IReadOnlyList<string> Answers);
 
@@ -49,7 +48,6 @@ public record ChoiceAnswer(IReadOnlyList<int> Selected);
 
 public record GradeResult(bool? IsCorrect, decimal Score);
 
-// Mỗi dạng câu một bộ chấm; thêm dạng mới = thêm class mới, không sửa bộ chấm cũ (ERD mục 3.3).
 public interface IQuestionGrader
 {
     IReadOnlyCollection<QuestionType> Types { get; }
@@ -69,7 +67,6 @@ public class ChoiceGrader : IQuestionGrader
         if (question.Type == QuestionType.SingleChoice && selected.Count != 1)
             throw new BusinessException("Câu này chỉ được chọn một đáp án.");
 
-        // Chọn nhiều: thiếu hoặc thừa đều sai, không có điểm thành phần.
         var correct = question.Options.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet();
         var ok = selected.SetEquals(correct);
         return new GradeResult(ok, ok ? question.Points : 0);

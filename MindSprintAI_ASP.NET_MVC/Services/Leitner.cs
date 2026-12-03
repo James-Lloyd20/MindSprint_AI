@@ -6,7 +6,6 @@ public record LeitnerState(int Box, DateOnly? DueDate, bool WasDue);
 
 public static class Leitner
 {
-    // (D2a) ngày lịch VN, khoảng cách theo hộp mới; thẻ chưa ôn luôn đến hạn.
     public static bool IsDue(int? box, DateOnly? due, DateOnly today) => box == null || due == null || today >= due;
 
     public static LeitnerState Review(int? box, DateOnly? due, FlashcardRating rating, DateOnly today)

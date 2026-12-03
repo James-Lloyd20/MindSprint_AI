@@ -31,7 +31,6 @@ public class RekalRenderedViewTests
         Assert.Contains("data-participants=\"53\"", html);
         Assert.Contains("data-matrix-name=\"Đặng Ánh\"", html);
         Assert.Contains("id=\"gradebook-tools\"", html);
-        // gradebook-pager.js thoát sớm nếu thiếu phần tử này, làm bảng điểm không phân trang.
         Assert.Contains("id=\"gradebook-pages\"", html);
         var icons = await Tang4ViewTests.Render("Shared", "_Icons", new object());
         SavePreview("assignment", icons + html);
@@ -48,7 +47,6 @@ public class RekalRenderedViewTests
         Assert.Contains(">Đóng bài giao</button>", html);
         Assert.Contains(">Xem báo cáo</a>", html);
         Assert.Contains(">Sửa cài đặt</a>", html);
-        // This renderer has no running route table; check routing attributes at the source boundary.
         Assert.Contains("asp-fragment=\"cai-dat\"", File.ReadAllText(Path.Combine(Tang8PureTests.Root, "Views/Reports/Index.cshtml")));
         Assert.Contains("method=\"post\"", html);
         Assert.Contains("__RequestVerificationToken", html);

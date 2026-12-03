@@ -1,4 +1,3 @@
-// Chỉ nâng cấp nhóm cài đặt được đánh dấu; HTML vẫn gửi bình thường nếu không chạy được JS.
 (() => {
     if (!window.fetch || !window.FormData || !window.DOMParser) return;
     for (const form of document.querySelectorAll('form[data-autosave]')) {
@@ -49,7 +48,6 @@
                 status.append(button);
             }
         }
-        // Nhãn trạng thái bên cạnh công tắc cũng phải phản ánh giá trị đã lưu.
         function updateAccountBadges() {
             const card = form.closest('.acc-card');
             if (!card) return;
@@ -80,7 +78,6 @@
             busy = true;
             retryValues = undefined;
             const attempted = snapshot();
-            // Lấy cả antiforgery và hidden false trước khi tắt các trường.
             const body = new FormData(form);
             const disabled = [...form.elements].map(control => [control, control.disabled]);
             disabled.forEach(([control]) => control.disabled = true);
@@ -97,7 +94,6 @@
                     throw new Error(failureText);
                 }
                 if (!response.ok) throw new Error('Chưa lưu được. Thử lại');
-                // Đăng nhập hết hạn có thể trả trang đăng nhập 200 sau chuyển hướng.
                 const returnedForm = [...page.querySelectorAll('form[data-autosave]')].find(candidate =>
                     new URL(candidate.getAttribute('action'), response.url).pathname === new URL(form.action).pathname);
                 if (!returnedForm) {

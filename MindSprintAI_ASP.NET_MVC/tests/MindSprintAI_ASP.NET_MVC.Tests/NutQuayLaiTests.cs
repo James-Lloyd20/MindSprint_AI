@@ -4,10 +4,8 @@ using Xunit;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// GV/học viên không phải dân IT: trang con phải có nút "Quay lại …" cùng một kiểu, không chỉ dựa vào nút Back của trình duyệt.
 public class NutQuayLaiTests
 {
-    // Trang chính trên thanh bên, trang đăng nhập, trang đang làm bài và hộp xác nhận (đã có nút Hủy) không cần.
     private static readonly string[] Exempt =
     [
         "Home/Index", "Learn/Index", "Learn/Play", "Learn/Paper", "Learn/Consent", "Classrooms/Index", "Classrooms/Join",
@@ -38,16 +36,15 @@ public class NutQuayLaiTests
         var html = File.ReadAllText(Path.Combine(Tang8PureTests.Root, "Views", page + ".cshtml"));
         Assert.Contains("b-back-icon", html);
         Assert.Contains("Quay lại", html);
-        // Đường dẫn dạng chữ (breadcrumb) không thay được nút; trang soạn quiz giữ nó để thấy đang ở bộ học nào.
         if (page != "StudySets/Quiz") Assert.DoesNotContain("class=\"breadcrumb\"", html);
     }
 
     [Theory]
     [InlineData("https://rekal.vn/Notifications", "/Notifications")]
     [InlineData("https://rekal.vn/Classrooms/Details/1?tab=2", "/Classrooms/Details/1?tab=2")]
-    [InlineData("https://khac.vn/Notifications", "/Account")]          // máy chủ khác
-    [InlineData("http://rekal.vn/Notifications", "/Account")]           // khác giao thức
-    [InlineData("https://rekal.vn/Invitations", "/Account")]            // chính trang này (gửi form lỗi)
+    [InlineData("https://khac.vn/Notifications", "/Account")]
+    [InlineData("http://rekal.vn/Notifications", "/Account")]
+    [InlineData("https://rekal.vn/Invitations", "/Account")]
     [InlineData("rác", "/Account")]
     [InlineData("", "/Account")]
     public void BackLinkChiNhanTrangTruocCuaRekal(string referer, string expected)

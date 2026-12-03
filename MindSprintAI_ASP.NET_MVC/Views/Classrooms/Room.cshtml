@@ -49,7 +49,6 @@
     @if (waiting.Count > 0) { <h3 class="learn-group">Chờ công bố điểm <span>@waiting.Count</span></h3><div class="learn-grid">@foreach (var a in waiting) { await Card(a); }</div> }
     @if (done.Count > 0)
     {
-        @* Thu gọn như trang Luyện tập: lớp có nhiều bài đã xong không đẩy bảng xếp hạng xuống quá xa. *@
         <details class="learn-done"><summary><h3 class="learn-group mb-0">Đã xong <span>@done.Count</span></h3></summary>
             <div class="learn-grid mt-3">@foreach (var a in done) { await Card(a); }</div></details>
     }

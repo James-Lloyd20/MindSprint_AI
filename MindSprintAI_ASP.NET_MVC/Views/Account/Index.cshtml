@@ -86,7 +86,6 @@
     <div class="acc-main">
         @if (!Model.IsGuest)
         {
-            @* Tự cập nhật hồ sơ (19/11): quy tắc ở ProfileService — tên như lúc đăng ký, mỗi lần đổi cách nhau 7 ngày. *@
             <section class="acc-card" id="sec-profile" aria-labelledby="profile-title">
                 <h2 class="section-head" id="profile-title"><span class="section-icon" style="--tint:var(--acid)"><icon name="user-check" /></span>Thông tin cá nhân</h2>
                 <dl class="acc-facts">
@@ -217,7 +216,6 @@
             </div>
         </section>
 
-        @* (F11, 38A) mọi tài khoản không phải khách đều làm GV được; mục chuông chỉ hiện ở chế độ Giảng viên (chốt 12/11), lựa chọn đã lưu vẫn giữ. *@
         @if (!Model.IsGuest && Model.CurrentMode == UserMode.Lecturer)
         {
             <section class="acc-card" id="sec-teaching-bell" aria-labelledby="teaching-bell-title">
@@ -311,7 +309,6 @@
                 </div>
                 @if (ViewData["GeminiNoticeAccepted"] is false)
                 {
-                    @* Key lưu trước khi có thông báo: trợ lý không gửi gì sang Gemini cho tới khi đồng ý. *@
                     <form method="post" asp-controller="ApiKeys" asp-action="AcceptNotice" class="acc-subcard mb-3" id="gemini-notice">
                         <p class="mb-2">Trước khi dùng trợ lý AI, hãy đọc thông báo dưới đây và đồng ý.</p>
                         <partial name="_AiNotice" />
@@ -350,7 +347,6 @@
             </form>
         </section>
 
-        @* Pháp lý C9 (docs/PHAP_LY_VAN_BAN.md). *@
         <section class="acc-card is-danger" id="sec-delete-account" aria-labelledby="delete-account-title">
             <div class="acc-card-top">
                 <h2 class="section-head" id="delete-account-title"><span class="section-icon" style="--tint:var(--bad)"><icon name="trash-2" /></span>Xóa tài khoản</h2>

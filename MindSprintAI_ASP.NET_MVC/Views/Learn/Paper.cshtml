@@ -8,7 +8,6 @@
         : "Thoát ra ngoài? Bài viết và tệp đã lưu được giữ.";
 }
 @Html.AntiForgeryToken()
-@* Bài làm theo đề: #play giữ đúng các thuộc tính mà learn-live.js (hết giờ, chuyển máy) và screen-monitor.js (rời màn hình) đọc. *@
 <div id="play" class="paper-play" data-attempt="@Model.Id"
      data-screen-url="@(Model.MonitorScreen && Model.DeviceConsentAt != null ? Url.Action("ScreenEvent", new { id = Model.Id }) : "")"
      data-mode="@((int)a.Mode)"

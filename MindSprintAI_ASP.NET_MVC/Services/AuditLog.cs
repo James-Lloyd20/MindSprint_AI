@@ -6,7 +6,6 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// (NK3) Một instance theo scope; chỉ nhận mã đối tượng, tuyệt đối không chuyển form/lý do tự do vào Note.
 public sealed class AuditLog(AppDbContext db, IHttpContextAccessor accessor, IServiceScopeFactory scopes,
     TimeProvider clock, ILogger<AuditLog> logger)
 {
@@ -17,8 +16,6 @@ public sealed class AuditLog(AppDbContext db, IHttpContextAccessor accessor, ISe
     public void Warn() => logger.LogWarning("Audit write failed; business operation continues");
     public static string RequestId(HttpContext? http) => Activity.Current?.Id ?? http?.TraceIdentifier ?? "";
 
-    // (NK3) Chưa có màn hình khôi phục lớp/câu riêng. Hook service vẫn bao phủ thay đổi
-    // khôi phục được thêm sau này, không cần mở thêm quyền hay tạo một luồng nghiệp vụ khác.
     public void CaptureRestores()
     {
         foreach (var entry in db.ChangeTracker.Entries<Classroom>().Where(e => e.State == EntityState.Modified).ToList())
@@ -33,7 +30,6 @@ public sealed class AuditLog(AppDbContext db, IHttpContextAccessor accessor, ISe
     {
         var http = accessor.HttpContext;
         if (http == null) return;
-        // (NK1) Một lỗi có thể đi qua catch của controller rồi filter; chỉ ghi loại và đường dẫn một lần.
         if (!ReferenceEquals(http.Items["LoggedBusinessException"], exception))
         {
             http.Items["LoggedBusinessException"] = exception;
@@ -63,7 +59,6 @@ public sealed class AuditLog(AppDbContext db, IHttpContextAccessor accessor, ISe
         catch { Warn(); }
     }
 
-    // (NK3) Lỗi/không có transaction: context riêng không vô tình commit dữ liệu nghiệp vụ.
     public async Task WriteSeparateAsync(AuditAction action, string targetType, object targetId,
         string? actorId = null, AuditResult result = AuditResult.Success)
     {
@@ -96,14 +91,12 @@ public sealed class AuditLog(AppDbContext db, IHttpContextAccessor accessor, ISe
     private static string Limit(string text, int max) => text[..Math.Min(text.Length, max)];
 }
 
-// (NK3) Khởi tạo trước Authentication để mọi service dùng chung context nhật ký.
 public sealed class AuditScopeMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, AuditLog audit)
     {
         audit.Attach();
         await next(context);
-        // (NK3) Bao gồm từ chối ở Authorization/NotGuest trước khi vào service/filter nghiệp vụ.
         if (HttpMethods.IsPost(context.Request.Method) && context.Response.StatusCode == 403 && !audit.HasFailure)
             await audit.WriteSeparateAsync(AuditAction.ActionRejected, "ControllerAction",
                 context.GetRouteValue("controller") + "/" + context.GetRouteValue("action"), result: AuditResult.Denied);

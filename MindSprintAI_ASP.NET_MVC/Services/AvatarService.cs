@@ -17,7 +17,6 @@ public class AvatarService(AppDbContext db, TimeProvider clock, IWebHostEnvironm
             || uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length != 0
             || Regex.IsMatch(value, @"^https://[^/?#]*@", RegexOptions.IgnoreCase)
             || !uri.Host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase)) return null;
-        // Chỉ thay cỡ khi Google đã trả dạng hỗ trợ =s…; giữ phần cắt ảnh và chuỗi truy vấn.
         var path = Regex.Replace(uri.AbsolutePath, @"=s[0-9]+(?=(?:-[a-zA-Z0-9]+)*$)", "=s128");
         var url = uri.GetLeftPart(UriPartial.Authority) + path + uri.Query + uri.Fragment;
         return url.Length <= 500 ? url : null;
@@ -25,7 +24,6 @@ public class AvatarService(AppDbContext db, TimeProvider clock, IWebHostEnvironm
 
     public static bool CaptureGoogle(ApplicationUser user, string provider, ClaimsPrincipal principal, DateTime now)
     {
-        // Ảnh tự tải lên thì giữ, không bị ảnh Google thay mỗi lần đăng nhập.
         if (provider != "Google" || user.AvatarSource == AvatarSource.Upload || GoogleUrl(principal.FindFirstValue(GooglePictureClaim)) is not { } url) return false;
         user.AvatarUrl = url;
         user.AvatarSource = AvatarSource.Google;
@@ -54,9 +52,6 @@ public class AvatarService(AppDbContext db, TimeProvider clock, IWebHostEnvironm
         DeleteFile(env, userId);
     }
 
-    // "Đổi ảnh đại diện" của nhóm (JPG/PNG/WebP ≤ 5 MB, thu về 256×256). Nhóm lưu ảnh trong trình duyệt (localStorage) nên đổi máy là mất;
-    // ở đây trình duyệt vẫn thu nhỏ ảnh (js/avatar-upload.js) rồi gửi lên, máy chủ lưu ở App_Data/avatars (ổ dữ liệu, có sao lưu)
-    // và chỉ trả lại cho chính chủ. Máy chủ không tự xử lý ảnh: chỉ nhận đúng 3 loại theo chữ ký tệp và giới hạn cỡ ảnh đã thu nhỏ.
     public const int MaxUploadBytes = 300_000;
     public static string? ImageType(ReadOnlySpan<byte> b) =>
         b.Length > 12 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF ? "image/jpeg"

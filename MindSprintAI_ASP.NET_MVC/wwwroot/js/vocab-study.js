@@ -1,4 +1,3 @@
-// Ôn thẻ từ vựng hệ thống trong hộp như nhóm: lật thẻ, đánh dấu Chưa thuộc/Đã thuộc (lưu ở trình duyệt theo chủ đề), đi trước/sau.
 (() => {
     const modal = document.getElementById('study-modal');
     if (!modal) return;

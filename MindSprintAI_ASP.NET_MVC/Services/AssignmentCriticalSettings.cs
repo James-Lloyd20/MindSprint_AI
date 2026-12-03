@@ -25,7 +25,6 @@ public partial class AssignmentService
         if (s.ThresholdEnabled && (s.CriticalThreshold == null || s.CriticalThreshold < 0 || s.CriticalThreshold > max || s.CriticalThreshold > 99999999999999.9999m
             || gradable.Count == 0)) throw new BusinessException("Ngưỡng liệt phải nằm trong thang điểm của bài có chấm điểm.");
         var ids = (s.CriticalQuestionIds ?? []).Distinct().Order().ToList();
-        // (E1) luôn kiểm cả ids gửi kèm, không tin checklist hay công tắc phía trình duyệt.
         if (ids.Except(gradable.Select(q => q.Id)).Any()) throw new BusinessException("Câu điểm liệt phải là câu chấm điểm thuộc quiz của bài giao.");
         if (s.CriticalQuestionsEnabled && ids.Count == 0) throw new BusinessException("Chọn ít nhất một câu điểm liệt.");
         a.CriticalThreshold = s.ThresholdEnabled ? s.CriticalThreshold : null;
@@ -45,11 +44,10 @@ public partial class AssignmentService
         {
             db.AssignmentChanges.Add(new() { AssignmentId = id, ChangedById = userId, ChangedAt = Now,
                 Field = "CriticalSettings", OldValue = old, NewValue = value });
-            // (E5) cùng thứ tự khóa bài → người làm → lượt, gồm mọi lượt đã nộp.
             foreach (var at in await QuizChangeLock.AttemptsAsync(db, a)) CriticalScoreRules.Recompute(at);
         }
         await new UserSettingPresetService(db, clock).SaveAssignmentAsync(a, userId);
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await notifier.LecturersAsync(id);
     }
 
@@ -64,7 +62,7 @@ public partial class AssignmentService
             ChangedAt = Now, Field = nameof(a.FlashcardMode), OldValue = a.FlashcardMode.ToString(), NewValue = flashcardMode.ToString() });
         a.FlashcardMode = flashcardMode;
         await new UserSettingPresetService(db, clock).SaveAssignmentAsync(a, userId);
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await notifier.LecturersAsync(id);
     }
 
@@ -83,7 +81,6 @@ public partial class AssignmentService
         if (at.Status != AttemptStatus.Ended || snap.Type is not (QuestionType.TextInput or QuestionType.NumberInput)
             || last == null || last.Score != null)
             throw new BusinessException("Câu này không còn chờ chấm (đã được chấm, hoặc học viên chưa nộp bài). Hãy tải lại trang để xem điểm hiện tại.");
-        // Nói rõ phạm vi bằng con số thay vì "trong phạm vi điểm câu".
         if (score < 0 || score > snap.Points)
             throw new BusinessException($"Điểm phải từ 0 đến {snap.Points.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))}.");
         last.Score = score; last.IsCorrect = score == snap.Points;
@@ -92,7 +89,7 @@ public partial class AssignmentService
         RegradeRules.Recompute(at);
         db.AssignmentChanges.Add(new() { AssignmentId = header.AssignmentId, ChangedById = userId, ChangedAt = Now,
             Field = "ManualGrade", NewValue = $"Lượt {id}, câu {attemptQuestionId}: {score}" });
-        db.Audit?.Add(AuditAction.Regraded, "Attempt", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.Regraded, "Attempt", id, userId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await notifier.LecturersAsync(header.AssignmentId);
     }
 }

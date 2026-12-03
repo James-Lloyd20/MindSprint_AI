@@ -32,8 +32,6 @@ else { <p class="alert alert-info">Chờ giảng viên công bố điểm</p> }
 {
     <partial name="_AiAssistant" model="@(new AiPanelModel(a.Id, Model.Id, questions.Select(q => new AiQuestionChoice(Model.Questions.First(x => x.Id == q.Id).QuestionId, $"Câu {q.Number}")).ToList()))" />
 }
-@* Bỏ nhãn trùng với dòng "Kết thúc … lúc …" ở trên. *@
-@* "Làm khi là khách" đã hiện ở đầu trang khi lượt này làm lúc là khách. *@
 @foreach (var label in DisplayText.Of(Model.MadeAsGuest ? Model.Participant.CompletionLabels & ~CompletionLabels.MadeAsGuest : Model.Participant.CompletionLabels).Where(l => l != ScreenMonitoringRules.EndText(Model))) { <span class="badge bg-body-tertiary text-body border">@label</span> }
 @if (ViewData["HiddenContentNotice"] is string hiddenNotice) { <p class="alert alert-warning" role="status">@hiddenNotice</p> }
 
@@ -52,7 +50,6 @@ else { <p class="alert alert-info">Chờ giảng viên công bố điểm</p> }
                 }
                 @if (q.IsCorrect == true && a.Mode == AssignmentMode.Practice && q.AnswerCount > 1)
                 {
-                    @* Làm chủ: chỉ câu sai mới được trả lời lại, nên lần đầu của câu này là sai (điểm lần đầu = 0). *@
                     <span class="badge bg-success">Đúng ở lần @q.AnswerCount · lần đầu sai</span>
                 }
                 else if (q.IsCorrect == true) { <span class="badge bg-success">Đúng</span> }
@@ -61,7 +58,6 @@ else { <p class="alert alert-info">Chờ giảng viên công bố điểm</p> }
             </div>
             @if (q.Options.Count > 0)
             {
-                @* Ô đáp án có chữ cái như màn làm bài; đúng/sai có chữ đi kèm, không chỉ dựa vào màu. *@
                 <ol class="rv-options">
                     @for (var i = 0; i < q.Options.Count; i++)
                     {

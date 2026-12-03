@@ -35,7 +35,6 @@ public static class MasteryRules
     public static void Record(Attempt a, AttemptQuestion q, bool? correct, DateTime now)
     {
         if (a.Participant.Assignment.MasteryThreshold is not { } threshold) return;
-        // (22B, 24A) mỗi câu tăng một lần; đạt mốc rồi thì không mất trạng thái.
         if (Eligible(QuestionSnapshot.FromJson(q.SnapshotJson).Type) && correct == true && !q.IsMastered)
         {
             q.IsMastered = true;
@@ -55,7 +54,7 @@ public static class MasteryRules
         if (reached) return $"Đạt mốc {threshold}%";
         var best = attempts.Where(a => a.Status == AttemptStatus.Ended)
             .OrderByDescending(a => Denominator(a) == 0 ? 0 : (decimal)a.MasteredCount / Denominator(a)).FirstOrDefault();
-        if (best == null) return "—"; // chưa có lượt kết thúc thì chưa có gì để báo "chưa đạt".
+        if (best == null) return "—";
         return $"Chưa đạt mốc ({best?.MasteredCount ?? 0}/{(best == null ? 0 : Denominator(best))}, mốc {threshold}%)";
     }
 }

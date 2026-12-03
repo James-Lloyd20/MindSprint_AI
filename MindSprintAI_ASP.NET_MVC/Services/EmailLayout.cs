@@ -3,19 +3,12 @@ using System.Text.RegularExpressions;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Khung email mang phong cách MindSprint AI (nền Acid nhạt, thẻ trắng viền mực, bóng cứng, nút "nhấn thật").
-// Email không tải được CSS/phông của web, nên mọi kiểu ghi thẳng vào thẻ (inline) và dùng bảng cho Outlook.
-// Không dùng phông hay ảnh từ bên ngoài (nguyên tắc tự chủ): chữ rơi về Segoe UI/Arial nếu máy không có Space Grotesk.
-// Bóng cứng dùng viền dưới/phải dày thay vì box-shadow vì Gmail/Outlook bỏ box-shadow.
-// Giao diện tối: Apple Mail, Outlook (Mac/iPhone), Thunderbird đọc @media prefers-color-scheme; Outlook.com đọc [data-ogsc]/[data-ogsb].
-// Gmail bỏ qua cả hai và tự đảo màu theo cách riêng, nên bản sáng phải tự đọc được khi bị đảo (chữ mực trên nền sáng, không ảnh).
 public static class EmailLayout
 {
     private const string Ink = "#09090B", Acid = "#D2E823", Paper = "#F3F7DC", Muted = "#3F3D38", Blue = "#2F4BFF";
     private const string Font = "'Space Grotesk','Segoe UI','Helvetica Neue',Arial,sans-serif";
     private const string Mark = "<!--mindsprint-email-->";
 
-    // Màu tối lấy đúng bảng [data-bs-theme="dark"] trong wwwroot/css/mindsprint.css để email khớp với web.
     private const string DarkBg = "#131317", DarkSurface = "#1C1C22", DarkMuted = "#26262E", DarkText = "#E6E1D6",
         DarkTextMuted = "#B9B4A7", DarkLine = "#4A4740", DarkAcid = "#AEBD3A", DarkBlue = "#8E98D6";
 
@@ -46,7 +39,6 @@ public static class EmailLayout
     public static string Wrap(string subject, string body)
     {
         if (body.Contains(Mark, StringComparison.Ordinal)) return body;
-        // Chỉ mã hóa 4 ký tự đặc biệt: WebUtility.HtmlEncode đổi cả chữ có dấu thành &#225; làm email khó đọc khi xem mã nguồn.
         var title = subject.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
         var html = Cta.Replace(body, Button);
         html = Link.Replace(html, m => $"<a href=\"{m.Groups[1].Value}\" class=\"rk-link\" style=\"color:{Blue};font-weight:700;text-decoration:underline;\">");
@@ -76,7 +68,6 @@ Thư tự động từ {Brand.Name} — nơi lớp học ôn tập và làm bài
 """;
     }
 
-    // Bản chữ thường đi kèm bản HTML (multipart/alternative). Liên kết in rõ địa chỉ để bấm/chép được trong mọi ứng dụng thư.
     public static string PlainText(string body)
     {
         var s = Regex.Replace(body, @"<(style|head|title)\b.*?</\1>", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
@@ -93,12 +84,10 @@ Thư tự động từ {Brand.Name} — nơi lớp học ôn tập và làm bài
         return s.Trim() + $"\n\n--\nThư tự động từ {Brand.Name}.";
     }
 
-    // Đoạn chỉ có một liên kết thành nút lớn. Chữ nút là địa chỉ dài thì đổi thành "Mở liên kết" và in địa chỉ nhỏ bên dưới.
     private static string Button(Match m)
     {
         var url = m.Groups[1].Value;
         var text = m.Groups[2].Value;
-        // Ghi nguồn dữ liệu vị trí (DB-IP, bắt buộc giữ) là chữ nhỏ, không phải việc người nhận cần bấm.
         if (url.Contains("db-ip.com", StringComparison.OrdinalIgnoreCase))
             return $"<p class=\"rk-muted\" style=\"margin:0 0 16px;font-size:13px;line-height:1.5;color:{Muted};\"><a href=\"{url}\" class=\"rk-muted\" style=\"color:{Muted};text-decoration:underline;\">{text}</a></p>";
         var isUrl = text.StartsWith("http", StringComparison.OrdinalIgnoreCase);

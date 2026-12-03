@@ -15,14 +15,12 @@ public record LecturerClassroomSummary(int ClassroomId, int Students, int Pendin
 
 public record AssignmentWork(int ClassroomId, ReviewWork Work);
 
-// Việc GV cần xem, tách theo loại để trang nói rõ là việc gì thay vì chỉ một con số.
 public record ReviewWork(int JoinRequests = 0, int Strangers = 0, int Publication = 0, int Devices = 0, int Manual = 0)
 {
     public int Total => JoinRequests + Strangers + Publication + Devices + Manual;
 
     public IEnumerable<string> Describe() => Parts().Select(p => p.Text);
 
-    // Fragment là thẻ trong trang bài giao nơi xử lý việc đó (assignment-tabs.js mở theo #...).
     public IEnumerable<(string Text, string Fragment)> Parts()
     {
         if (JoinRequests > 0) yield return ($"{JoinRequests} học viên xin vào lớp", "class-pending");
@@ -43,7 +41,6 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
     public async Task<ClassMemberNames> MemberNamesAsync(int id, string userId)
     {
         var me = await GetActiveMembershipAsync(id, userId) ?? throw new ForbiddenException();
-        // Email chỉ cho giảng viên (phân biệt hai học viên trùng tên); học viên không thấy email của nhau.
         var lecturer = me.Role != ClassRole.Student;
         var name = await db.Classrooms.Where(c => c.Id == id).Select(c => c.Name).SingleAsync();
         var members = await db.ClassMembers.Where(m => m.ClassroomId == id && m.Status == ClassMemberStatus.Active)
@@ -61,7 +58,7 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
             UserId = userId, Role = ClassRole.MainLecturer, Status = ClassMemberStatus.Active,
             AddedAt = Now, JoinedAt = Now
         });
-        await using var tx = db.Database.CurrentTransaction == null ? await db.Database.BeginTransactionAsync() : null; // (NK3)
+        await using var tx = db.Database.CurrentTransaction == null ? await db.Database.BeginTransactionAsync() : null;
         db.Classrooms.Add(room);
         db.Audit?.Add(AuditAction.ClassroomCreated, "Classroom", room.Id, userId, resolveTarget: () => room.Id.ToString());
         await db.SaveChangesAsync();
@@ -93,7 +90,6 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
                 && (m.Status == ClassMemberStatus.Active || m.Status == ClassMemberStatus.PendingApproval || m.Status == ClassMemberStatus.Left))
             .OrderByDescending(m => m.AddedAt).ToListAsync();
 
-    // Ba lượt SQL cho mọi lớp; không tải thành viên/lượt làm bài của từng lớp.
     public async Task<IReadOnlyDictionary<int, LecturerClassroomSummary>> GetLecturerSummariesAsync(string userId)
     {
         var now = Now;
@@ -110,7 +106,6 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
             && teaching.Any(m => m.ClassroomId == a.ClassroomId) && a.ReportDeletedAt == null && a.ArchivedAt == null);
         var loaded = await LoadWorkAsync(assignments);
         var byClass = loaded.Select(x => x.Snapshot).GroupBy(a => a.ClassroomId!.Value).ToDictionary(g => g.Key,
-            // Cùng IsOpen và điều kiện bắt đầu/hết giờ của AttemptService.GetTestStatusAsync, giờ chung (không cộng giờ riêng).
             g => g.Count(a => AssignmentService.IsOpen(a, now)
                 && (a.Mode != AssignmentMode.Test || a.TestStartedAt != null && a.TestEndsAt > now)));
         var workByClass = loaded.GroupBy(x => x.Snapshot.ClassroomId!.Value).ToDictionary(g => g.Key, g => g.Aggregate(new ReviewWork(), (s, x) => s + x.Work));
@@ -125,11 +120,9 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         GetAssignmentWorkAsync(db.Assignments.AsNoTracking().Where(a => a.ClassroomId == classroomId
             && a.ReportDeletedAt == null && a.ArchivedAt == null));
 
-    // Việc chờ của từng bài giao (không gồm học viên xin vào lớp — việc đó thuộc lớp).
     public async Task<IReadOnlyDictionary<int, AssignmentWork>> GetAssignmentWorkAsync(IQueryable<Assignment> assignments) =>
         (await LoadWorkAsync(assignments)).ToDictionary(x => x.Snapshot.Id, x => new AssignmentWork(x.Snapshot.ClassroomId!.Value, x.Work));
 
-    // Một lượt SQL cho bài giao (kèm giờ mở/hạn để tính bài đang mở) và một lượt cho câu chờ chấm tay.
     private async Task<List<(Assignment Snapshot, ReviewWork Work)>> LoadWorkAsync(IQueryable<Assignment> assignments)
     {
         var now = Now;
@@ -145,7 +138,6 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
                 && (r.Attempt.Status == AttemptStatus.InProgress || r.Attempt.Status == AttemptStatus.Paused)
                 && (r.Attempt.DeadlineAt == null || r.Attempt.DeadlineAt > now))
         }).ToListAsync();
-        // ManualGradeAsync dùng loại câu trong bản chụp và câu trả lời cuối, không phải loại câu hiện tại.
         var pendingAnswers = await db.AnswerSubmissions.Where(s => s.IsFinal && s.ScoreExact == null && s.Score == null
             && s.AttemptQuestion.Attempt.Status == AttemptStatus.Ended
             && assignments.Any(a => a.Id == s.AttemptQuestion.Attempt.Participant.AssignmentId)
@@ -171,7 +163,6 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
             .FirstAsync(c => c.Id == classroomId);
     }
 
-    // Trang "Tham gia bằng mã": mã có thể là của lớp hoặc của bài giao (39).
     public async Task<JoinResult> JoinByCodeAsync(string? input, string userId)
     {
         var code = await codes.ResolveAsync(input);
@@ -211,7 +202,7 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         }
         member.Status = ClassMemberStatus.Active;
         member.JoinedAt = Now;
-        db.Audit?.Add(AuditAction.ClassroomJoined, "Classroom", room.Id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ClassroomJoined, "Classroom", room.Id, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await NotifyClassLecturersAsync(room.Id);
@@ -227,12 +218,10 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         if (member?.Status is ClassMemberStatus.Left or ClassMemberStatus.Removed) throw new ForbiddenException();
         if (member?.Status == ClassMemberStatus.Active && AssignmentService.IsAssignedTo(a, member)) return;
         var p = await db.Participants.SingleOrDefaultAsync(p => p.AssignmentId == id && p.UserId == userId);
-        // Đã tham gia giữ quyền khi mã/chính sách đổi; bị từ chối không tự xin lại bằng cùng mã.
         if (p?.ApprovalStatus == ApprovalStatus.Rejected) throw new BusinessException("Giảng viên đã từ chối yêu cầu tham gia.");
         if (p == null)
         {
             if (a.StrangerPolicy == StrangerPolicy.Reject) throw new BusinessException("Bài này chỉ dành cho thành viên lớp. Hãy vào lớp bằng mã vào lớp trước.");
-            // Khách chỉ được tạo bởi GuestService, luôn có GuestId và bí mật trình duyệt.
             if (await db.Users.AnyAsync(u => u.Id == userId && u.IsGuest)) throw new ForbiddenException();
             p = new Participant { Assignment = a, UserId = userId, IsStranger = true, CreatedAt = Now,
                 ApprovalStatus = a.StrangerPolicy == StrangerPolicy.RequireApproval ? ApprovalStatus.Pending : ApprovalStatus.NotRequired };
@@ -251,7 +240,7 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         if (member.Status != ClassMemberStatus.PendingApproval) throw new BusinessException("Người này không ở trạng thái chờ duyệt.");
         member.Status = approve ? ClassMemberStatus.Active : ClassMemberStatus.Removed;
         if (approve) member.JoinedAt = Now;
-        db.Audit?.Add(approve ? AuditAction.MemberApproved : AuditAction.MemberRejected, "ClassMember", memberId, lecturerId); // (NK3)
+        db.Audit?.Add(approve ? AuditAction.MemberApproved : AuditAction.MemberRejected, "ClassMember", memberId, lecturerId);
         await db.SaveChangesAsync();
         if (approve) await NotifyClassLecturersAsync(member.ClassroomId);
     }
@@ -273,7 +262,7 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         var ended = await EndRemovedAttemptsAsync(open);
         member.Status = ClassMemberStatus.Removed;
         member.LeftAt = Now;
-        db.Audit?.Add(AuditAction.MemberRemoved, "ClassMember", memberId, lecturerId); // (NK3)
+        db.Audit?.Add(AuditAction.MemberRemoved, "ClassMember", memberId, lecturerId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await NotifyRemovedAsync(ended);
@@ -296,7 +285,7 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         var ended = await EndRemovedAttemptsAsync(open, leaving: true);
         member.Status = ClassMemberStatus.Left;
         member.LeftAt = Now;
-        db.Audit?.Add(AuditAction.ClassroomLeft, "Classroom", classroomId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ClassroomLeft, "Classroom", classroomId, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await NotifyRemovedAsync(ended);
@@ -322,13 +311,12 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
         await ClassroomLock.RoomAsync(db, classroomId);
         await EnsureLecturerAsync(classroomId, lecturerId);
         var code = undo ? await codes.UndoAsync(JoinCodeTarget.Classroom, classroomId) : await codes.ReplaceAsync(JoinCodeTarget.Classroom, classroomId);
-        db.Audit?.Add(AuditAction.ClassroomCodeChanged, "Classroom", classroomId, lecturerId); // (NK3)
+        db.Audit?.Add(AuditAction.ClassroomCodeChanged, "Classroom", classroomId, lecturerId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return code;
     }
 
-    // (B4b) lấy mọi khóa bài trước thành viên, tránh đảo thứ tự với Start/Close.
     private async Task LockClassAssignmentsAsync(int classroomId)
     {
         await ClassroomLock.RoomAsync(db, classroomId);
@@ -370,7 +358,7 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
             AttemptRules.End(a, a.Participant, AttemptEndReason.RemovedFromClass, Now);
             if (a.Kind != AttemptKind.SelfReview)
             {
-                if (leaving) a.Participant.CompletionLabels |= CompletionLabels.LeftClass; // (B4b)
+                if (leaving) a.Participant.CompletionLabels |= CompletionLabels.LeftClass;
                 await CardCompletion.RefreshAsync(db, a.Participant, Now);
             }
             ended.Add(a);
@@ -383,7 +371,6 @@ public partial class ClassroomService(AppDbContext db, JoinCodeService codes, Ti
 
     private async Task NotifyClassLecturersAsync(int classroomId)
     {
-        // (E) cả người chưa có lượt cũng biến mất khỏi bảng khi rời/bị xóa.
         foreach (var id in await db.Assignments.Where(a => a.ClassroomId == classroomId).Select(a => a.Id).ToListAsync())
             await notifier.LecturersAsync(id);
     }

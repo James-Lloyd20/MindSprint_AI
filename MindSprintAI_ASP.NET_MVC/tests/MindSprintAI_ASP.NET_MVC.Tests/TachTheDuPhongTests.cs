@@ -3,7 +3,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Tách thẻ dự phòng khi AI không dùng được — quy tắc của MindSprint-AI-D-n extractFallbackCards.
 [Collection("db")]
 public class TachTheDuPhongTests
 {
@@ -49,6 +48,6 @@ public class TachTheDuPhongTests
         Assert.Equal(("Thẻ ghi nhớ tách tự động", 3, "Sinh học"), (preview.FileName, preview.Rows.Count(r => r.Error == null), preview.NewSetTitle));
         Assert.StartsWith("Chưa dùng được AI (", preview.Notice);
         await Assert.ThrowsAsync<BusinessException>(() => ai.GenerateAsync(0, text, 10, cards: false, s.Student, "Sinh học"));
-        Assert.Equal(0, h.Db.StudySets.Count(x => x.Title == "Sinh học")); // bản nháp: chưa tạo bộ học nào
+        Assert.Equal(0, h.Db.StudySets.Count(x => x.Title == "Sinh học"));
     }
 }

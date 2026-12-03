@@ -1,5 +1,3 @@
-// Trang chủ: "Mục tiêu hôm nay" (ô tích tay lưu theo ngày như nhóm; ô đã tự tích do có hoạt động thật thì giữ nguyên)
-// và màn ăn mừng mốc chuỗi ngày học (30, 50, 100… như nhóm; mỗi mốc hiện một lần).
 (() => {
     const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };

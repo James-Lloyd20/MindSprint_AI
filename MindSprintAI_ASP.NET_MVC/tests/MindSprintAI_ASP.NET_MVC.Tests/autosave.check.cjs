@@ -1,5 +1,3 @@
-// node tests/MindSprintAI_ASP.NET_MVC.Tests/autosave.check.cjs
-// Chạy script thật với DOM/HTTP giả lập; không thay thế kiểm nghiệm trình duyệt và SQL.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');

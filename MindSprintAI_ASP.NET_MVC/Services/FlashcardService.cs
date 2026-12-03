@@ -9,7 +9,7 @@ public record CardItem(int Id, string Front, string Back, bool IsNew, bool Edite
 public record CardSession(int StudySetId, int? AssignmentId, string Title, List<CardItem> Cards,
     int StartIndex, int Studied, int Required, CompletionStatus? Status, bool CanStudy, bool ReviewForgotten, bool AfterDue = false,
     FlashcardMode Mode = FlashcardMode.Traditional, bool CanChooseMode = false, int DueCount = 0, DateOnly? NextDueDate = null, bool DueOnly = false,
-    bool OfflineAllowed = false); // ôn tiếp khi mất mạng: tự học luôn được; bài giao chỉ khi GV bật AllowOfflineCards
+    bool OfflineAllowed = false);
 public record ForgottenCard(string Front, int Count);
 public record CardCounts(int Studied, int Total, int? DueCount = null, DateOnly? NextDueDate = null)
 {
@@ -45,10 +45,9 @@ public static class CardCompletion
             var done = (!RequiresQuiz(a) || quizDone) && (!RequiresCards(a) || counts.Studied == counts.Total);
             p.CompletionStatus = done ? CompletionStatus.Completed
                 : ended && RequiresCards(a) ? CompletionStatus.Incomplete
-                // Đã nộp quiz nhưng còn thiếu thẻ bắt buộc vẫn là "Đang làm", không phải "Chưa làm" (69, B5a').
                 : p.Attempts.Any(x => x.Kind != AttemptKind.SelfReview && AttemptRules.IsOpen(x)) || quizDone || counts.Studied > 0 ? CompletionStatus.InProgress : CompletionStatus.NotStarted;
         }
-        if (ended) p.CardsCompletionFinalizedAt = now; // (B5a') từ đây chỉ tiến độ học tiếp được thay đổi.
+        if (ended) p.CardsCompletionFinalizedAt = now;
     }
 }
 
@@ -56,7 +55,6 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    // Bài trước đây chặn học thẻ sau hạn: dùng tiến độ cá nhân, không ghi tiến độ bắt buộc.
     private async Task<bool> SelfReviewCardsAsync(Assignment? a, string userId)
     {
         if (a == null || !a.AllowCardSelfReview || !CardCompletion.Ended(a, Now) || a.AllowFlashcardsAfterDue) return false;
@@ -86,17 +84,15 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
             : await db.Flashcards.SingleOrDefaultAsync(c => c.Id == cardId && c.StudySetId == studySetId && c.DeletedAt == null)
                 ?? throw new ForbiddenException();
         if (cardId == null) db.Flashcards.Add(card);
-        else card.EditedAt = Now; // (B5d) giữ nguyên mọi đánh giá khi sửa thẻ.
+        else card.EditedAt = Now;
         card.Front = front.Trim();
         card.Back = back.Trim();
         card.Example = example;
-        db.Audit?.Add(cardId == null ? AuditAction.FlashcardCreated : AuditAction.FlashcardEdited, "Flashcard", card.Id, userId, resolveTarget: () => card.Id.ToString()); // (NK3)
+        db.Audit?.Add(cardId == null ? AuditAction.FlashcardCreated : AuditAction.FlashcardEdited, "Flashcard", card.Id, userId, resolveTarget: () => card.Id.ToString());
         await db.SaveChangesAsync();
         return card.Id;
     }
 
-    // "Dán nhiều thẻ" ở trang Soạn thẻ (nhập hàng loạt của nhóm, PasteCards): cùng quy tắc kiểm tra như nhập Excel
-    // (ExcelTemplate.ValidateRows); có dòng sai thì không thêm thẻ nào. Thêm cả loạt trong một giao dịch.
     public async Task<int> AddManyAsync(int studySetId, string? text, string userId)
     {
         await library.GetOwnedStudySetAsync(studySetId, userId);
@@ -104,14 +100,13 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
         var bad = rows.Where(r => r.Error != null).ToList();
         if (bad.Count > 0)
             throw new BusinessException($"Có {bad.Count} dòng chưa đúng, chưa thêm thẻ nào. " +
-                // Lỗi của ValidateRows đánh số theo dòng Excel ("Dòng 3: …") → đổi sang số dòng đã dán (bắt đầu từ 1).
                 string.Join("; ", bad.Take(3).Select(r => $"Dòng {r.Row - ExcelTemplate.FirstDataRow + 1}: {r.Error![(r.Error!.IndexOf(": ", StringComparison.Ordinal) + 2)..]}"))
                 + (bad.Count > 3 ? "; …" : ""));
         await using var tx = await db.Database.BeginTransactionAsync();
         var order = (await db.Flashcards.Where(c => c.StudySetId == studySetId).MaxAsync(c => (int?)c.OrderIndex) ?? -1) + 1;
         var cards = rows.Select((r, i) => new Flashcard { StudySetId = studySetId, CreatedAt = Now, OrderIndex = order + i, Front = r.Card!.Front.Trim(), Back = r.Card.Back.Trim() }).ToList();
         db.Flashcards.AddRange(cards);
-        foreach (var card in cards) db.Audit?.Add(AuditAction.FlashcardCreated, "Flashcard", card.Id, userId, resolveTarget: () => card.Id.ToString()); // (NK3)
+        foreach (var card in cards) db.Audit?.Add(AuditAction.FlashcardCreated, "Flashcard", card.Id, userId, resolveTarget: () => card.Id.ToString());
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return cards.Count;
@@ -126,7 +121,6 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
         foreach (var id in assignmentIds) await AttemptLock.AssignmentAsync(db, id);
         var card = await db.Flashcards.SingleOrDefaultAsync(c => c.Id == cardId && c.StudySetId == studySetId && c.DeletedAt == null)
             ?? throw new ForbiddenException();
-        // (B5d) chốt bài đã hết hạn trước khi mẫu số thay đổi.
         var participants = await db.Participants.Include(p => p.Assignment).Include(p => p.Attempts)
             .Where(p => assignmentIds.Contains(p.AssignmentId)).OrderBy(p => p.Id).ToListAsync();
         foreach (var p in participants)
@@ -145,7 +139,7 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
         card.DeletedAt = Now;
         await db.SaveChangesAsync();
         foreach (var p in participants) await CardCompletion.RefreshAsync(db, p, Now);
-        db.Audit?.Add(AuditAction.FlashcardDeleted, "Flashcard", cardId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.FlashcardDeleted, "Flashcard", cardId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         foreach (var id in assignmentIds) await notifier.LecturersAsync(id);
@@ -228,7 +222,6 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
             activeMode, a == null || a.FlashcardMode == FlashcardMode.LearnerChoice, dueCount, nextDue, dueOnly, a == null || a.AllowOfflineCards);
     }
 
-    // Trả về bộ đếm mới để trang học cập nhật ngay, không phải tải lại.
     public async Task<(CardCounts Counts, CompletionStatus? Status)> RateAsync(int studySetId, int? assignmentId, int cardId,
         FlashcardRating rating, string userId, FlashcardMode? mode = null)
     {
@@ -248,7 +241,6 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
         {
             if (await db.Users.AnyAsync(u => u.Id == userId && u.IsGuest)) throw new ForbiddenException();
             set = await library.GetOwnedStudySetAsync(studySetId, userId);
-            // Tự ôn cũng tuần tự hóa cập nhật để không mất lần đánh giá khi hai tab gửi cùng lúc.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [StudySets] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {studySetId}");
             await AttemptLock.PersonalCardsAsync(db, studySetId, userId);
             await db.Entry(set).ReloadAsync();
@@ -258,7 +250,6 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
             throw new BusinessException("Bài không cho học thẻ sau hạn.");
         if (selfReview)
         {
-            // Cùng khóa với học cá nhân và các bài khác dùng chung tiến độ cá nhân (theo người, không khóa dòng bộ học — 13/11/2026).
             await AttemptLock.PersonalCardsAsync(db, studySetId, userId);
         }
         var activeMode = ResolveMode(a, p, set, mode);
@@ -277,7 +268,6 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
             UserId = userId, Mode = activeMode, Rating = rating, BeforeRating = TraditionalRating(progress),
             BeforeBox = progress.SrsBox ?? 1, BeforeDueDate = progress.SrsDueDate, ReviewedAt = Now,
             WasDue = Leitner.IsDue(progress.SrsBox, progress.SrsDueDate, VnTime.Date(Now)) };
-        // (D3a) giữ mốc cũ trước khi LastReviewedAt chung nhận một lần ôn SRS đến hạn.
         if (progress.HasTraditionalRating != false && (activeMode == FlashcardMode.Traditional || history.WasDue))
             progress.TraditionalReviewedAt ??= progress.LastReviewedAt;
         if (activeMode == FlashcardMode.Traditional)
@@ -293,7 +283,7 @@ public partial class FlashcardService(AppDbContext db, StudyLibraryService libra
         }
         history.AfterRating = TraditionalRating(progress);
         history.AfterBox = progress.SrsBox ?? 1; history.AfterDueDate = progress.SrsDueDate;
-        db.FlashcardReviews.Add(history); // (D3b) cùng transaction và khóa với tiến độ.
+        db.FlashcardReviews.Add(history);
         if (activeMode == FlashcardMode.Traditional || history.WasDue)
         {
             progress.LastReviewedAt = Now;

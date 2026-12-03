@@ -12,7 +12,6 @@ public class Tang5aPureTests
     [Fact]
     public void DoiDapAnMoiXetDiemLanDauTheoLanTraLoiDau()
     {
-        // (25A, 28A) lần đầu sai cả hai khóa, lần luyện đúng khóa mới: chỉ điểm gần nhất được cộng.
         var a = Tang4RuleTests.Build(0, 80);
         a.Participant.Assignment.Mode = AssignmentMode.Practice;
         var q = Tang4RuleTests.Add(a, QuestionType.MultipleChoice);
@@ -256,7 +255,6 @@ public class Tang5aPureTests
     [Fact]
     public void ModelKhopSnapshot()
     {
-        // MindSprint gộp migration Tang5a vào KhoiTao: chỉ còn kiểm model khớp snapshot.
         using var db = DatabaseFixture.NewContext();
         Assert.False(db.Database.HasPendingModelChanges());
     }
@@ -332,7 +330,6 @@ public class Tang5aTests
         var otherAttempt = await h.Attempts.StartAsync(second.Id, s.Student);
         using var grader = new Harness();
         await grader.Regrades.ApplyAsync(s.Assignment.Id, new(s.Quiz.Questions[0].Id, RegradeMethod.FullCredit, "Chỉ bài này", Guid.NewGuid(), []), s.Lecturer);
-        // DbContext học viên đã mở trước lần chấm lại vẫn phải nạp quy tắc mới sau khóa bài.
         await Answer(h, firstAttempt, right: false); await Answer(h, otherAttempt, right: false);
         Assert.Equal(1, firstAttempt.FirstScore); Assert.Equal(0, otherAttempt.FirstScore);
     }
@@ -477,7 +474,6 @@ public class Tang5aTests
             async () => { await h.Library.SaveChoiceQuestionAsync(s.Quiz.Id, null, null, Harness.Single(), s.Lecturer); },
             () => h.Library.DeleteQuestionAsync(s.Quiz.Id, q.Id, s.Lecturer) })
             Assert.Equal(QuestionEditRules.StructureBlocked, (await Assert.ThrowsAsync<BusinessException>(action)).Message);
-        // Đổi thứ tự / xóa cả quiz có câu riêng, không nói "Hủy câu" hay "giao bài mới" (D39).
         Assert.Equal(QuestionEditRules.MoveBlocked, (await Assert.ThrowsAsync<BusinessException>(() => h.Library.MoveQuestionAsync(s.Quiz.Id, q.Id, 1, s.Lecturer))).Message);
         Assert.Equal(QuestionEditRules.DeleteQuizBlocked, (await Assert.ThrowsAsync<BusinessException>(() => h.Library.DeleteQuizAsync(s.Quiz.Id, s.Lecturer))).Message);
     }
@@ -633,7 +629,7 @@ public class Tang5aTests
         async Task AnswerOld()
         {
             try { await learner.Attempts.AnswerAsync(a.Id, aq.Id, Guid.NewGuid(), [Right(aq)], s.Student, questionVersion: version); }
-            catch (BusinessException ex) { Assert.Contains("tải lại", ex.Message, StringComparison.OrdinalIgnoreCase); } // thông báo thật: "Hãy tải lại bài…"
+            catch (BusinessException ex) { Assert.Contains("tải lại", ex.Message, StringComparison.OrdinalIgnoreCase); }
         }
         await Task.WhenAll(edit, AnswerOld());
         using var read = DatabaseFixture.NewContext(); var saved = await read.AttemptQuestions.Include(x => x.Submissions).SingleAsync(x => x.Id == aq.Id);

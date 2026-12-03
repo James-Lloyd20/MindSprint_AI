@@ -16,7 +16,6 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
     TwoFactorService twoFactor, LoginService login, IEmailSender email, TimeProvider clock)
 {
     public const string Invalid = "Không xác thực được passkey. Hãy thử lại.";
-    // Lỗi thật khi thử: bước 2 quá 5 phút mà vẫn báo "thử lại" → người dùng bấm lặp vô ích. Báo đúng là hết hạn.
     public const string Expired = "Đã hết thời gian xác nhận danh tính. Hãy bấm Đăng nhập lại.";
     public const int Maximum = 10;
     private const string Provider = "QuizPasskey";
@@ -77,12 +76,11 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
         await using var tx = await db.Database.BeginTransactionAsync();
         var user = await LockUserAsync(userId);
         if ((await users.GetPasskeysAsync(user)).Count >= Maximum) throw new BusinessException("Mỗi tài khoản có tối đa 10 passkey.");
-        // Không cập nhật/chuyển quyền sở hữu một credential đã đăng ký.
         if (await users.FindByPasskeyIdAsync(result.Passkey.CredentialId) != null) throw new BusinessException("Passkey này đã được đăng ký.");
         result.Passkey.Name = name;
         Check(await users.AddOrUpdatePasskeyAsync(user, result.Passkey));
         Check(await users.UpdateSecurityStampAsync(user));
-        db.Audit?.Add(AuditAction.PasskeyAdded, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.PasskeyAdded, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyAsync(user, "Đã thêm passkey", accountUrl);
@@ -96,11 +94,10 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
         var key = await users.GetPasskeyAsync(user, credentialId) ?? throw new BusinessException("Không tìm thấy passkey.");
         key.Name = name;
         Check(await users.AddOrUpdatePasskeyAsync(user, key));
-        db.Audit?.Add(AuditAction.PasskeyRenamed, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.PasskeyRenamed, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
-    // Một chỗ đếm cách đăng nhập; 6c dùng lại khi gỡ Google/Microsoft.
     public static async Task<int> CountSignInMethodsAsync(UserManager<ApplicationUser> users, ApplicationUser user) =>
         (await users.HasPasswordAsync(user) ? 1 : 0) + (await users.GetLoginsAsync(user)).Count + (await users.GetPasskeysAsync(user)).Count;
 
@@ -112,7 +109,7 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
         if (await users.GetPasskeyAsync(user, credentialId) == null) throw new BusinessException("Không tìm thấy passkey.");
         if (!await twoFactor.ReauthenticateAsync(user, password, code))
         {
-            await tx.CommitAsync(); // Giữ bộ đếm sai; không rollback như lỗi nhập liệu thông thường.
+            await tx.CommitAsync();
             throw new BusinessException("Không xác nhận được danh tính. Kiểm tra mật khẩu hoặc mã xác thực 2 lớp hiện tại.");
         }
         if (await CountSignInMethodsAsync(users, user) <= 1) throw new BusinessException("Không thể xóa cách đăng nhập cuối cùng.");
@@ -121,7 +118,7 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
         Check(await users.RemovePasskeyAsync(user, credentialId));
         Check(await users.RemoveAuthenticationTokenAsync(user, Provider, LastUsedKey(credentialId)));
         Check(await users.UpdateSecurityStampAsync(user));
-        db.Audit?.Add(AuditAction.PasskeyDeleted, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.PasskeyDeleted, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyAsync(user, "Đã xóa passkey", accountUrl);
@@ -150,7 +147,7 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
     {
         var result = await LoginCoreAsync(credentialJson, secondStep, remember, guests);
         if (!result.Outcome.Succeeded && !result.Outcome.RequiresTwoFactor && db.Audit is { HasFailure: false })
-            await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed); // (NK3)
+            await db.Audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed);
         return result;
     }
 
@@ -168,10 +165,8 @@ public class PasskeyService(AppDbContext db, UserManager<ApplicationUser> users,
         var user = result.User;
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
-            // Khóa cùng hàng user với thao tác xóa; không hồi sinh credential vừa bị xóa.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {user.Id}");
             await db.Entry(user).ReloadAsync();
-            // Đọc scalar mới từ DB: EF đã track credential lúc verify, có thể cũ khi chờ khóa hàng user.
             var stored = await db.UserPasskeys.AsNoTracking()
                 .Where(p => p.UserId == user.Id && p.CredentialId.SequenceEqual(result.Passkey.CredentialId))
                 .Select(p => new { p.Data.Name, p.Data.SignCount }).SingleOrDefaultAsync();

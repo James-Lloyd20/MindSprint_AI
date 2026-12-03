@@ -164,7 +164,6 @@ public class Tang5bPureTests
         var snapshot = db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().ModelSnapshot!.Model;
         var initialized = db.GetService<Microsoft.EntityFrameworkCore.Infrastructure.IModelRuntimeInitializer>().Initialize(snapshot, true);
         Assert.False(db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsModelDiffer>().HasDifferences(initialized.GetRelationalModel(), model.GetRelationalModel()));
-        // MindSprint gộp migration Tang5b vào KhoiTao: phần "chỉ thêm" do Tang2RuleTests.Migration_SauKhoiTao_ChiThemKhongXoaHayDoiTen kiểm.
     }
 
     [Theory]
@@ -222,11 +221,10 @@ public class Tang5bPureTests
     public async Task ChuaCauHinhThiChan()
     {
         var service = new TurnstileService(new HttpClient(new CloudflareFake()), new ConfigurationBuilder().Build());
-        Assert.Equal("Chưa bật xác minh người thật. Hãy báo quản trị viên.", (await service.VerifyAsync("abc", null)).Error); // (G0)
+        Assert.Equal("Chưa bật xác minh người thật. Hãy báo quản trị viên.", (await service.VerifyAsync("abc", null)).Error);
     }
 }
 
-// Identity thật + DB riêng; chỉ Cloudflare/email/clock được thay bằng fake.
 internal sealed class SafetyIdentity : IDisposable
 {
     private readonly ServiceProvider provider;
@@ -290,7 +288,6 @@ public class Tang5bTests
         using var h = new Harness(); using var identity = new SafetyIdentity(h);
         var user = await identity.PrepareAsync(await h.UserAsync("Minh"));
         var principal = await identity.SignIn.CreateUserPrincipalAsync(user);
-        // (51C) cả controller gắn policy SystemAdmin; policy từ chối người thường, nhận Admin.
         Assert.Contains(typeof(AdminController).GetCustomAttributes(true).OfType<AuthorizeAttribute>(), a => a.Policy == "SystemAdmin");
         var auth = identity.Http.RequestServices.GetRequiredService<IAuthorizationService>();
         Assert.False((await auth.AuthorizeAsync(principal, "SystemAdmin")).Succeeded);
@@ -374,7 +371,7 @@ public class Tang5bTests
     public async Task SaiMaLan11CanTokenLuuDbVaReset24Gio(bool anonymous)
     {
         using var h = new Harness(); var user = anonymous ? null : await h.UserAsync("Minh");
-        var remoteIp = "10.51.71.1"; var browser = anonymous ? "may-5b" : null; // khách: 10 lần sai tính theo trình duyệt (chốt 13/11/2026)
+        var remoteIp = "10.51.71.1"; var browser = anonymous ? "may-5b" : null;
         var guard = new JoinCodeGuardService(h.Db, h.Codes, h.Clock, Tang5bPureTests.Turnstile());
         for (var i = 0; i < 10; i++) await Assert.ThrowsAsync<BusinessException>(() => guard.ResolveAsync("wrong", user, null, remoteIp, browser));
         Assert.True(await guard.RequiresAsync(user, remoteIp, browser));
@@ -386,7 +383,7 @@ public class Tang5bTests
             var afterRestart = new JoinCodeGuardService(db2, new(db2, h.Clock), h.Clock, Tang5bPureTests.Turnstile());
             Assert.True(await afterRestart.RequiresAsync(user, remoteIp, browser));
             await afterRestart.ResolveAsync(code, user, "fake-valid", remoteIp, browser);
-            Assert.True(await afterRestart.RequiresAsync(user, remoteIp, browser)); // 5b mới: mã đúng không đặt lại bộ đếm
+            Assert.True(await afterRestart.RequiresAsync(user, remoteIp, browser));
         }
         h.Db.ChangeTracker.Clear();
         for (var i = 0; i < 10; i++) await Assert.ThrowsAsync<BusinessException>(() => guard.ResolveAsync("wrong", user, anonymous ? "fake-valid" : null, remoteIp, browser));
@@ -573,7 +570,6 @@ public class Tang5bTests
         var practice = await h.Attempts.StartAsync(s.Assignment.Id, s.Student);
         await Tang4DbTests.Answer(h, practice, practice.Questions[0], s.Student);
         await h.Attempts.PauseAsync(practice.Id, s.Student);
-        // Nháp Kiểm tra: câu nhiều lựa chọn được chấm theo đúng End dùng khi đóng ngay.
         var original = s.Quiz.Questions.OrderBy(q => q.OrderIndex).ElementAt(1);
         original.Type = QuestionType.MultipleChoice;
         original.Options.OrderBy(o => o.OrderIndex).First().IsCorrect = true;
@@ -632,7 +628,6 @@ public class Tang5bTests
         Assert.Equal(1, draft.FirstScore); Assert.Single(draft.Submissions);
         Assert.Equal(AssignmentStatus.Open, other.Assignment.Status); Assert.Null(other.Assignment.CloseReason);
         Assert.True(AttemptRules.IsOpen(unaffected)); Assert.Null(unaffected.EndReason);
-        // Context mới, không dựa vào navigation StudySet tình cờ đã được nạp trong fixture.
         using (var fresh = DatabaseFixture.NewContext())
         {
             var attempts = new AttemptService(fresh, h.Clock, [new ChoiceGrader()], h.Device, new NullLearnNotifier(), h.Connections);

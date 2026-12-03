@@ -11,7 +11,6 @@ public record LecturerSurveyQuestion(int QuestionId, string Prompt, QuestionType
     IReadOnlyList<SurveyOptionResult> Options, IReadOnlyList<SurveyOpinion> Opinions);
 public record LecturerSurveyResults(int AssignmentId, DateTime? PublishedAt, IReadOnlyList<LecturerSurveyQuestion> Questions);
 
-// (56) model phía học viên không có trường tên hay Id của phản hồi, kể cả khi serialize thành JSON.
 public record LearnerSurveyQuestion(string Prompt, bool Suppressed, int? Respondents,
     IReadOnlyList<SurveyOptionResult> Options, IReadOnlyList<string> Opinions);
 public record LearnerSurveyResults(int AssignmentId, IReadOnlyList<LearnerSurveyQuestion> Questions);
@@ -20,12 +19,10 @@ public static class SurveyAggregation
 {
     public static List<LecturerSurveyQuestion> Build(IEnumerable<Attempt> attempts, IEnumerable<QuestionSnapshot> questions)
     {
-        // (56) mỗi người chỉ lấy lượt kết thúc gần nhất, bỏ hoàn toàn lượt hủy và lượt dở.
         var latest = attempts.Where(a => a.Status == AttemptStatus.Ended).GroupBy(a => a.ParticipantId)
             .Select(g => g.OrderByDescending(a => a.EndedAt).ThenByDescending(a => a.AttemptNumber).First()).ToList();
         return questions.Where(q => SurveyRules.IsSurvey(q.Type)).OrderBy(q => q.OrderIndex).Select(q =>
         {
-            // (49B) bản chụp trước bàn giao giữ Id cũ; tổng hợp theo vị trí gốc và vị trí lựa chọn.
             var answers = latest.SelectMany(a => a.Questions.Select(aq => (Question: aq, Snapshot: QuestionSnapshot.FromJson(aq.SnapshotJson)))
                 .Where(x => x.Snapshot.OrderIndex == q.OrderIndex)
                 .Select(x => (Submission: x.Question.Submissions.Where(s => s.IsFinal).OrderByDescending(s => s.SubmittedAt).ThenByDescending(s => s.Id).FirstOrDefault(), x.Snapshot))
@@ -52,7 +49,6 @@ public static class SurveyAggregation
 
 public class SurveyService(AppDbContext db, AssignmentService assignments, TimeProvider clock)
 {
-    // (48A) GV chính và GV phụ của lớp đều xem/công khai khảo sát; không giới hạn theo người tạo bài giao.
     private Task<Assignment> OwnedAsync(int id, string userId) => assignments.GetForLecturerAsync(id, userId);
 
     private async Task<LecturerSurveyResults> BuildAsync(Assignment a)
@@ -92,7 +88,6 @@ public class SurveyService(AppDbContext db, AssignmentService assignments, TimeP
         await using var tx = await db.Database.BeginTransactionAsync();
         await AttemptLock.AssignmentAsync(db, id);
         var a = await OwnedAsync(id, userId);
-        // (56) chỉ công khai ý kiến nằm trong tập thống kê của chính bài giao này.
         var results = await BuildAsync(a);
         if (!results.Questions.SelectMany(q => q.Opinions).Any(o => o.SubmissionId == submissionId)) throw new ForbiddenException();
         var submission = await db.AnswerSubmissions.SingleAsync(s => s.Id == submissionId);

@@ -1,5 +1,3 @@
-// "Đổi ảnh đại diện" (ui.js của nhóm): cắt giữa ảnh thành hình vuông 256×256 rồi mới gửi, để ảnh nhẹ (máy chủ nhận tối đa 300 KB).
-// Trình duyệt không thu nhỏ được thì vẫn gửi ảnh gốc; máy chủ báo nếu quá cỡ.
 (() => {
     const form = document.getElementById('avatar-upload-form');
     const input = form?.querySelector('input[type=file]');

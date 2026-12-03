@@ -151,7 +151,6 @@
                 @if (r.DeviceChange != null) { <partial name="_DeviceChange" model="r.DeviceChange" /> }
             </td>
             <td data-label="Số lượt">@r.AttemptsUsed</td>
-            @* Bài không chấm điểm: giữ đúng ô <td>Không chấm điểm</td> (test Tang4ViewTests); nhãn "Điểm" trên điện thoại do assignment-live.js gắn. *@
             @if (Model.Ungraded)
             {
                 <td>@("Không chấm điểm")@if (r.Score?.CriticalText is { } ungradedCritical) { <span class="badge bg-warning text-body text-wrap">@ungradedCritical</span> }@if (r.ParticipantId != null && r.Cards != null) { <a asp-controller="Flashcards" asp-action="History" asp-route-id="@a.StudySetId" asp-route-assignmentId="@a.Id" asp-route-participantId="@r.ParticipantId">Lịch sử thẻ</a> }</td>

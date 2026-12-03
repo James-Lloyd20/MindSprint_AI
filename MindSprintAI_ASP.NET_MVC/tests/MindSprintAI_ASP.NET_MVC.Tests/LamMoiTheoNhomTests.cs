@@ -6,7 +6,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Đo CPU 14/11/2026: AttemptLock.LoadAsync bỏ ReloadAsync từng dòng, làm mới theo nhóm. Kết quả phải giống ReloadAsync.
 [Collection("db")]
 public class LamMoiTheoNhomTests
 {
@@ -30,11 +29,11 @@ public class LamMoiTheoNhomTests
         var question = tracked.Questions.First();
         var oldCount = question.AnswerCount;
         var gone = tracked.ScreenLeaves.Single();
-        question.AnswerCount = 99;                                    // thay đổi chưa lưu → phải bị bỏ
+        question.AnswerCount = 99;
         var added = new ScreenLeave { AttemptId = a.Id, Kind = ScreenLeaveKind.OtherWindow, StartedAt = now };
-        db.ScreenLeaves.Add(added);                                   // dòng mới chưa lưu → phải giữ (Added)
+        db.ScreenLeaves.Add(added);
         var newDeadline = now.AddHours(5);
-        await using (var other = DatabaseFixture.NewContext())        // người khác đổi hạn và xóa dòng rời màn hình
+        await using (var other = DatabaseFixture.NewContext())
         {
             await other.Attempts.Where(x => x.Id == a.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeadlineAt, newDeadline));
             await other.ScreenLeaves.Where(x => x.Id == gone.Id).ExecuteDeleteAsync();

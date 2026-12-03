@@ -11,8 +11,6 @@ namespace MindSprintAI_ASP.NET_MVC.Controllers;
 [AllowAnonymous]
 public class HomeController(UserManager<ApplicationUser> users) : Controller
 {
-    // Trang chủ kiểu nhóm cho cả hai chế độ (người dùng chốt 15/11/2026, thay cho chuyển hướng theo vai 37B/38A);
-    // chưa đăng nhập thì cùng trang, bản cho khách (model null). Khách vào bằng mã về trang nhập mã như cũ.
     public async Task<IActionResult> Index([FromServices] HomeService? home = null)
     {
         if (User.Identity?.IsAuthenticated != true) return View();
@@ -23,7 +21,6 @@ public class HomeController(UserManager<ApplicationUser> users) : Controller
         return View(await home.GetAsync(user));
     }
 
-    // "Trợ giúp" cuối thanh bên như nhóm (bản nhóm chỉ là dòng chữ; ở đây là trang hướng dẫn thật).
     [HttpGet("tro-giup"), AllowGuest, AllowWithoutPolicy]
     public IActionResult Help() => View();
 

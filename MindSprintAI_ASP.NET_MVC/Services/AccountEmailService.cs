@@ -31,12 +31,10 @@ public class AccountEmailService(AppDbContext db, UserManager<ApplicationUser> u
         await db.Entry(user).ReloadAsync();
         if (!await CanSetPasswordAsync(userId, token)) throw new BusinessException(InvalidSetupLink);
         Ensure(await users.ConfirmEmailAsync(user, token));
-        // Pháp lý C1: lần đồng ý ghi ở đây, lúc chủ email đặt mật khẩu (controller bắt tick 2 ô).
         user.PolicyAcceptedAt = clock.GetUtcNow().UtcDateTime; user.PolicyVersion = LegalPolicy.CurrentVersion;
         if (await users.HasPasswordAsync(user)) Ensure(await users.RemovePasswordAsync(user));
         Ensure(await users.AddPasswordAsync(user, password));
         Ensure(await users.UpdateSecurityStampAsync(user));
-        // ProtectedUserStore ghi xác minh và đặt mật khẩu cùng giao dịch; giữ passkey và ứng dụng xác thực.
         await tx.CommitAsync();
     }
 
@@ -45,18 +43,15 @@ public class AccountEmailService(AppDbContext db, UserManager<ApplicationUser> u
         if (!result.Succeeded) throw new BusinessException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
-    // Dùng bảng token sẵn có; khóa dòng người nhận để cả yêu cầu đồng thời cũng chỉ đặt chỗ một lần.
     public async Task<bool> TryReserveAsync(ApplicationUser user)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {user.Id}");
         await db.Entry(user).ReloadAsync();
         var now = clock.GetUtcNow();
-        // Đọc mới dưới khóa, kể cả scope đã từng đọc mốc trước khi yêu cầu khác ghi.
         var stored = await db.UserTokens.AsNoTracking().Where(t => t.UserId == user.Id && t.LoginProvider == "AccountEmail").ToListAsync();
         var history = (stored.FirstOrDefault(t => t.Name == "RecentSends")?.Value ?? "")
             .Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
-        // Giữ cả mốc cũ khi nâng cấp, trước khi hai loại thư dùng chung lịch sử.
         foreach (var purpose in new[] { "Confirmation", "PasswordReset" })
             if (stored.FirstOrDefault(t => t.Name == purpose)?.Value is { } previous) history.Add(previous);
         var recent = history.Select(s => DateTimeOffset.Parse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind))
@@ -72,7 +67,6 @@ public class AccountEmailService(AppDbContext db, UserManager<ApplicationUser> u
 
     public async Task<string?> SendRegistrationAsync(ApplicationUser user)
     {
-        // Thông báo tài khoản đã có dùng chung hạn với xác minh, tránh đăng ký trùng để dội thư.
         if (!await TryReserveAsync(user)) return null;
         if (user.EmailConfirmed)
         {

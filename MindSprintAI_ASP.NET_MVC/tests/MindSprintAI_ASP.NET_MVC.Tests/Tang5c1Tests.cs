@@ -41,7 +41,6 @@ public class Tang5c1RuleTests
     [Fact]
     public void ChiMotChuyenLopDangChoMoiLop()
     {
-        // MindSprint gộp migration Tang5c1 vào KhoiTao: kiểm index trên model.
         using var db = new Data.AppDbContext(Data.AppDbContextFactory.BuildOptions(DatabaseFixture.ConnectionString));
         var index = Assert.Single(db.Model.FindEntityType(typeof(ClassTransfer))!.GetIndexes(), i => i.GetDatabaseName() == "IX_ClassTransfers_OnePendingPerClass");
         Assert.True(index.IsUnique); Assert.Equal("[Status] = 1", index.GetFilter());
@@ -153,7 +152,6 @@ public class Tang5c1Tests
         using var h = new Harness(); var s = await h.ScenarioAsync(); var id = await h.UserAsync("Chưa xác minh");
         foreach (var email in new[] { "unknown@test.vn", (await h.Db.Users.FindAsync(id))!.Email! })
         {
-            // (7c/L3) cả hai được lưu lời mời; email chưa xác minh chưa thấy chuông.
             await h.Classrooms.AddAssistantAsync(s.Room.Id, email, s.Lecturer);
             Assert.True(await h.Db.Invitations.AnyAsync(i => i.ClassroomId == s.Room.Id && i.Email == email && i.Status == InvitationStatus.Pending));
         }
@@ -291,7 +289,7 @@ public class Tang5c1Tests
         Assert.Equal(0, await job.RunAsync());
         var locked = await h.Db.AccountLocks.SingleAsync(l => l.UserId == s.Lecturer);
         locked.UnlockedAt = h.Clock.UtcNow;
-        await h.Db.SaveChangesAsync(); // Không để khóa 29 ngày của ca này ảnh hưởng đồng hồ 31 ngày ở ca sau.
+        await h.Db.SaveChangesAsync();
         if (promotes)
         {
             await job.RunAsync();
@@ -353,7 +351,6 @@ public class Tang5c1Tests
         }
         using (var fresh = DatabaseFixture.NewContext()) Assert.False(await fresh.Notifications.AnyAsync(n => n.UserId == assistant.Id));
         await h.Classrooms.AddAssistantAsync(s.Room.Id, assistant.Email, s.Lecturer);
-        // (7c/L7) cả người mời và người nhận có chuông; vẫn chỉ push sau commit.
         Assert.Equal(2, fake.Events.Count);
         var push = Assert.Single(fake.Events, e => e.User == assistant.Id);
         Assert.Equal(1, push.Notice.Unread); Assert.All(fake.Events, e => Assert.True(e.Committed));
@@ -443,7 +440,7 @@ public class Tang5c1Tests
     {
         using var h = new Harness(); var s = await h.ScenarioAsync(2); var target = await Colleague(h);
         var at = await h.Attempts.StartAsync(s.Assignment.Id, s.Student); var q = at.Questions[0];
-        var wrong = QuestionSnapshot.FromJson(q.SnapshotJson).Options.First(o => !o.IsCorrect).Id; // sai để chấm lại "tính đúng" mới đổi điểm
+        var wrong = QuestionSnapshot.FromJson(q.SnapshotJson).Options.First(o => !o.IsCorrect).Id;
         await h.Attempts.AnswerAsync(at.Id, q.Id, Guid.NewGuid(), [wrong], s.Student); await h.Attempts.FinishAsync(at.Id, s.Student);
         var before = JsonSerializer.Serialize(await h.Attempts.GetPlayQuestionsAsync(at, s.Student));
         var row = await Transfers(h).OfferAsync(s.Room.Id, target.Email, false, s.Lecturer);
@@ -513,7 +510,6 @@ public class Tang5c1Tests
         async Task Accept()
         {
             try { await Transfers(acceptContext).DecideAsync(row.Id, true, receiver.Id); }
-            // (7c/L2) sau 31 ngày đề nghị có thể hết hạn trước job nâng GV.
             catch (BusinessException ex) { Assert.True(ex.Message.Contains("đã được xử lý") || ex.Message.Contains("hết hạn")); }
         }
         await Task.WhenAll(Accept(), new LecturerPromotionService(jobContext.Db, Notices(jobContext), jobContext.Clock, jobContext.Invitations).RunAsync());
@@ -569,7 +565,6 @@ public class Tang5c1Tests
     [Fact]
     public async Task BoHocBiAnKhongHienTrongDanhSachGiaoBai()
     {
-        // (5b) bộ học bị Admin ẩn không còn được chọn khi giao bài mới.
         using var h = new Harness(); var s = await h.ScenarioAsync(1);
         Assert.Contains(await h.Library.ListAssignableAsync(s.Room.Id, s.Lecturer), x => x.Id == s.Quiz.StudySetId);
         var set = await h.Db.StudySets.SingleAsync(x => x.Id == s.Quiz.StudySetId);
@@ -580,7 +575,6 @@ public class Tang5c1Tests
     [Fact]
     public async Task GiangVienPhuChiThayVaGiaoBoHocLopDaDung()
     {
-        // (48A, người dùng chốt 2026-11-05) bộ học riêng của GV chính, chưa dùng cho lớp, không lộ cho GV phụ.
         using var h = new Harness(); var s = await h.ScenarioAsync(1);
         var assistant = await h.UserAsync("GV phụ");
         h.Db.ClassMembers.Add(new ClassMember { ClassroomId = s.Room.Id, UserId = assistant,

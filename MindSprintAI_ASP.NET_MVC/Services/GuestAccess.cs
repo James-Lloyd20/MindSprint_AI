@@ -29,18 +29,14 @@ public sealed class GuestClaimsFactory(UserManager<ApplicationUser> users, RoleM
     {
         var identity = await base.GenerateClaimsAsync(user);
         if (user.IsGuest) identity.AddClaim(new(GuestAccess.Claim, "true"));
-        // Pháp lý: cổng đồng ý đọc claim này, không truy vấn DB mỗi request; tạo lại mỗi lần kiểm phiên (1 phút).
         if (user.PolicyVersion is int v) identity.AddClaim(new(LegalPolicy.Claim, v.ToString()));
         return identity;
     }
 }
 
-// Người đã đăng nhập mà chưa đồng ý Điều khoản/Chính sách phiên bản hiện tại: mở trang nào cũng được đưa tới trang đồng ý (C2).
-// Chỉ chặn lúc mở trang (GET): việc đang làm dở như gửi câu trả lời, nộp bài, lưu form không bị cắt ngang giữa chừng
-// khi vừa lên bản mới hay vừa tăng phiên bản chính sách; trang kế tiếp họ mở sẽ hỏi đồng ý.
 public sealed class PolicyGateFilter(AppDbContext db) : IAsyncAuthorizationFilter, IOrderedFilter
 {
-    public int Order => int.MinValue + 1; // sau NotGuestFilter
+    public int Order => int.MinValue + 1;
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var http = context.HttpContext;
@@ -48,14 +44,12 @@ public sealed class PolicyGateFilter(AppDbContext db) : IAsyncAuthorizationFilte
             && http.Request.Headers.Accept.ToString().Contains("text/html");
         if (!page || context.Result != null || !LegalPolicy.NeedsAcceptance(http.User)
             || (context.ActionDescriptor as ControllerActionDescriptor)?.MethodInfo.IsDefined(typeof(AllowWithoutPolicyAttribute)) == true) return;
-        // Claim chỉ làm mới mỗi phút: vừa đồng ý xong thì hỏi lại DB (chỉ người chưa đồng ý mới tới đây).
         var id = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (await db.Users.AnyAsync(u => u.Id == id && u.PolicyVersion >= LegalPolicy.CurrentVersion)) return;
         context.Result = new RedirectToActionResult("AcceptPolicy", "Account", new { returnUrl = http.Request.Path + http.Request.QueryString });
     }
 }
 
-// Không dùng AllowAnonymous để bỏ chặn khách: trang công khai như đặt mật khẩu vẫn bị khóa.
 public sealed class NotGuestFilter : IAuthorizationFilter, IOrderedFilter
 {
     public int Order => int.MinValue;
@@ -77,9 +71,6 @@ public sealed class NotGuestHubFilter : IHubFilter
     }
 }
 
-// Kiểm bí mật trên mọi request khách, kể cả cookie Identity cũ sau khi đã gộp.
-// Thử tải 14/11/2026: trước đây mỗi yêu cầu hỏi DB 3 lần (khách hợp lệ? tài khoản còn? đang bị khóa?). Nay gộp thành 1 câu,
-// vẫn kiểm ở MỌI yêu cầu (không nhớ tạm) nên khóa tài khoản/đổi mật khẩu vẫn có hiệu lực ngay. AccountLockMiddleware dùng lại kết quả.
 public sealed record SessionCheck(string? SecurityStamp, bool Locked, int? GuestId)
 {
     public const string Key = "SessionCheck";
@@ -103,7 +94,6 @@ public sealed class GuestSessionMiddleware(RequestDelegate next)
             context.Items[SessionCheck.Key] = check;
             if (guest)
             {
-                // (NK1, NK3) Lấy mã khách ngay trong lần kiểm quyền vốn có, không thêm query vì ghi log.
                 if (check?.GuestId == null)
                 {
                     await context.SignOutAsync(IdentityConstants.ApplicationScheme);

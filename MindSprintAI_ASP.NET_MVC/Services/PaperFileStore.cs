@@ -3,21 +3,18 @@ using System.IO.Compression;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Tệp của bài làm theo đề: đề GV (luôn lưu PDF) và tệp học viên đính kèm. Nằm ngoài wwwroot (App_Data/assignment-files),
-// chỉ phát qua controller đã kiểm quyền. Loại tệp xét theo CHỮ KÝ nội dung, không tin đuôi tệp hay Content-Type trình duyệt gửi.
 public class PaperFileStore(IWebHostEnvironment env, IConfiguration config, ILogger<PaperFileStore> logger)
 {
     public const long MaxBytes = 20L * 1024 * 1024;
     public static readonly string[] PaperTypes = [".pdf", ".docx"];
     public static readonly string[] AnswerTypes = [".pdf", ".docx", ".jpg", ".jpeg", ".png", ".webp"];
-    private static readonly SemaphoreSlim ConvertGate = new(1, 1);   // LibreOffice: mỗi lần đổi một tệp
+    private static readonly SemaphoreSlim ConvertGate = new(1, 1);
 
     private string Root => Path.Combine(env.ContentRootPath, "App_Data", "assignment-files");
     private string PaperPath(int assignmentId, string stored) => Path.Combine(Root, assignmentId.ToString(), stored);
     private string AnswerPath(int assignmentId, long attemptId, string stored) =>
         Path.Combine(Root, assignmentId.ToString(), "attempts", attemptId.ToString(), stored);
 
-    // Loại thật của tệp theo vài byte đầu (DOCX = gói zip có word/document.xml). null = không nhận.
     public static (string Ext, string ContentType)? Detect(byte[] b)
     {
         if (b.Length >= 5 && b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46 && b[4] == 0x2D) return (".pdf", "application/pdf");
@@ -46,7 +43,6 @@ public class PaperFileStore(IWebHostEnvironment env, IConfiguration config, ILog
         return buffer.ToArray();
     }
 
-    // Đề GV: PDF giữ nguyên, Word đổi sang PDF để mọi trình duyệt hiện được nguyên trang. Trả về tên tệp đã lưu.
     public async Task<string> SavePaperAsync(int assignmentId, byte[] bytes)
     {
         var type = Detect(bytes);
@@ -67,7 +63,6 @@ public class PaperFileStore(IWebHostEnvironment env, IConfiguration config, ILog
         if (Safe(stored) && File.Exists(PaperPath(assignmentId, stored!))) File.Delete(PaperPath(assignmentId, stored!));
     }
 
-    // Tệp học viên: PDF, Word, ảnh. Trả về (tên lưu, Content-Type thật).
     public async Task<(string Stored, string ContentType)> SaveAnswerAsync(int assignmentId, long attemptId, byte[] bytes)
     {
         var type = Detect(bytes) ?? throw new BusinessException("Chỉ nhận tệp PDF, Word (.docx) hoặc ảnh (JPG, PNG, WebP).");
@@ -86,11 +81,9 @@ public class PaperFileStore(IWebHostEnvironment env, IConfiguration config, ILog
         if (Safe(stored) && File.Exists(AnswerPath(assignmentId, attemptId, stored))) File.Delete(AnswerPath(assignmentId, attemptId, stored));
     }
 
-    // Tên lưu do máy chủ sinh (chữ, số, gạch, chấm): chặn mọi kiểu "../" dù tên chỉ đọc từ database.
     private static bool Safe(string? stored) => !string.IsNullOrEmpty(stored) && stored.Length <= 64
         && stored.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.') && !stored.Contains("..");
 
-    // LibreOffice ở chế độ không giao diện. Mỗi lần dùng một hồ sơ tạm riêng (tài khoản chạy web không có thư mục home ghi được).
     private async Task<byte[]> ConvertToPdfAsync(byte[] docx)
     {
         var soffice = FindSoffice() ?? throw new BusinessException("Hệ thống chưa đổi được Word sang PDF. Hãy lưu đề thành PDF (Word: Tệp → Lưu thành → PDF) rồi tải lên.");

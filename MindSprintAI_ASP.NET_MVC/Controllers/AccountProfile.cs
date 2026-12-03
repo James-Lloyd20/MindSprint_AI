@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Controllers;
 
-// Tự cập nhật hồ sơ ở trang Tài khoản (quy tắc trong ProfileService). Lỗi nghiệp vụ: BusinessExceptionFilter đưa về trang trước.
 public partial class AccountController
 {
     [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("account-post")]
@@ -19,7 +18,7 @@ public partial class AccountController
     public async Task<IActionResult> ChangePassword(string? currentPassword, string? newPassword, string? confirmPassword, [FromServices] ProfileService profile)
     {
         await profile.ChangePasswordAsync(UserId, currentPassword, newPassword, confirmPassword, AccountSecurityUrl());
-        await RefreshTwoFactorSessionAsync(); // giữ máy đang dùng; SecurityStamp mới làm thiết bị khác bị đăng xuất
+        await RefreshTwoFactorSessionAsync();
         Success("Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.");
         return Redirect(Url.Action(nameof(Index))! + "#sec-password");
     }

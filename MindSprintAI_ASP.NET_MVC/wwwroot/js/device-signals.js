@@ -1,4 +1,3 @@
-// (F7) module vanilla; thông số chỉ tồn tại trong bộ nhớ và yêu cầu gửi, không lưu ở trình duyệt.
 const root = document.getElementById('machine-hint');
 const light = () => ({
     screen: `${screen.width}x${screen.height}x${screen.colorDepth}`,
@@ -20,7 +19,7 @@ async function full() {
         const width = baseline('monospace');
         result.fonts = ['Arial', 'Times New Roman', 'Calibri', 'Verdana', 'Tahoma', 'Georgia', 'Courier New']
             .filter(font => baseline(`"${font}", monospace`) !== width).join(',') || 'unknown';
-    } catch { /* (F9) chặn thu thập = chưa biết, không cản làm bài. */ }
+    } catch { }
     try {
         const audio = new OfflineAudioContext(1, 4096, 44100);
         const oscillator = audio.createOscillator(); oscillator.type = 'triangle'; oscillator.frequency.value = 1000;
@@ -28,7 +27,7 @@ async function full() {
         oscillator.connect(compressor); compressor.connect(audio.destination); oscillator.start();
         const rendered = await Promise.race([audio.startRendering(), new Promise(resolve => setTimeout(() => resolve(null), 1000))]);
         if (rendered) result.audio = String(rendered.getChannelData(0).slice(3000).reduce((sum, n) => sum + Math.abs(n), 0));
-    } catch { /* (F9) mức đầy đủ có thể không có. */ }
+    } catch { }
     return result;
 }
 const lightReady = (async () => {
@@ -36,9 +35,8 @@ const lightReady = (async () => {
     try {
         const body = new FormData(root); body.set('signalsJson', JSON.stringify(light()));
         await fetch(root.action, { method: 'POST', body, credentials: 'same-origin', signal: AbortSignal.timeout(2000) });
-    } catch { /* nhận diện không được chặn đăng nhập */ }
+    } catch { }
 })();
-// (F7b) chỉ bắt đầu mức đầy đủ sau thao tác đồng ý; Takeover chỉ gắn cờ khi lượt đã đồng ý.
 document.addEventListener('submit', async event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form === root || form.dataset.machineReady === 'true') return;
@@ -47,11 +45,10 @@ document.addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter;
     await lightReady;
-    // lightReady thường đã xong: không chờ sang lượt sau thì requestSubmit chạy khi sự kiện submit này chưa kết thúc và bị trình duyệt bỏ qua.
     await new Promise(resolve => setTimeout(resolve));
     if (form.dataset.machineFull === 'true') {
         try { form.elements.namedItem('signals').value = JSON.stringify(await full()); }
-        catch { /* gửi thiếu thông số vẫn được */ }
+        catch { }
     }
     form.dataset.machineReady = 'true';
     if (button instanceof HTMLButtonElement || button instanceof HTMLInputElement) form.requestSubmit(button);

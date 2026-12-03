@@ -34,7 +34,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
 
     internal async Task NotifyLiveChangesAsync()
     {
-        // (E) chỉ gọi sau commit, không đẩy dữ liệu học viên qua hub.
         foreach (var id in liveChanges) await notifier.LecturersAsync(id);
         liveChanges.Clear();
         if (bellUsers.Count > 0) await new NotificationService(db, clock, notifier).PushAsync(bellUsers.ToArray());
@@ -43,7 +42,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    // Trả về lượt dở nếu đã có (tải lại / hai tab), nếu không thì tạo lượt mới kèm bản chụp đề.
     public async Task<Attempt> StartAsync(int assignmentId, string userId, bool consent = false, DeviceSignalResult? signals = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -52,7 +50,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         var member = await AttemptLock.MemberForLearnerAsync(db, assignment.ClassroomId, userId);
         await AccountLockState.EnsureAllowedAsync(db, userId, Now);
         await AssignmentAccess.EnsureStartAsync(db, assignment, member, userId);
-        if (assignment.QuizId != null) // bài làm theo đề (Form = Document) không có quiz
+        if (assignment.QuizId != null)
         {
             await db.Entry(assignment).Reference(a => a.Quiz).Query()
                 .Include(q => q!.Questions).ThenInclude(q => q.Options).LoadAsync();
@@ -68,7 +66,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             if (!AssignmentService.IsOpen(assignment, Now, participant)) throw new BusinessException("Bài đã kết thúc. Hãy chọn Tự ôn quiz (không tính điểm).");
             open = await AttemptLock.LoadAsync(db, open.Id);
             AttemptRules.End(open, participant, AttemptEndReason.Submitted, Now);
-            await db.SaveChangesAsync(); // giải phóng lượt dở trước khi bắt đầu lượt tính điểm.
+            await db.SaveChangesAsync();
             open = null;
         }
         if (open != null)
@@ -91,7 +89,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         }
         var used = participant.Attempts.Count(a => a.Status != AttemptStatus.Cancelled && a.Kind != AttemptKind.SelfReview);
         var limit = assignment.MaxAttempts + participant.ExtraAttempts;
-        // (C2) lượt thường chỉ một lần; hủy mới giải phóng chỗ trong trần hai lượt.
         string? reason = !AssignmentService.IsOpen(assignment, Now, participant) ? "Bài chưa mở hoặc đã kết thúc."
             : assignment.Mode == AssignmentMode.Test && assignment.TestStartedAt == null ? "Chờ giảng viên bắt đầu."
             : assignment.Mode == AssignmentMode.Test && AttemptRules.DeadlineFor(assignment, participant) <= Now ? "Bài kiểm tra đã hết giờ."
@@ -101,7 +98,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             : limit != null && used >= limit ? "Bạn đã dùng hết số lượt của bài này." : null;
         if (reason != null)
         {
-            // (61, 66) từ chối lượt mới vẫn phải giữ việc chốt lượt cũ đã hết giờ.
             if (open != null)
             {
                 liveChanges.Add(assignmentId);
@@ -132,7 +128,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException)
         {
-            // (B4a, C2) chỉ nhận đúng dòng thắng unique index khi hai yêu cầu cùng tạo người làm.
             db.Entry(p).State = EntityState.Detached;
             p = await db.Participants.SingleOrDefaultAsync(x => x.AssignmentId == assignment.Id && x.UserId == userId);
             if (p == null) throw;
@@ -146,8 +141,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
     private Attempt CreateAttemptCore(Assignment assignment, Participant participant, DateTime? deadline, bool consent, DeviceSignalResult? signals, AttemptKind kind)
     {
         var selfReview = kind == AttemptKind.SelfReview;
-        if (!selfReview) EnsureConsent(assignment, consent); // (F7b) cả lượt làm lại phải đi qua đây.
-        // Bài làm theo đề: không có câu hỏi; MaxScore = 0 tới khi GV chấm (PaperTestService.GradeAsync).
+        if (!selfReview) EnsureConsent(assignment, consent);
         var questions = assignment.Form == AssignmentForm.Document ? []
             : assignment.Quiz!.Questions.Where(q => q.DeletedAt == null).OrderBy(q => q.OrderIndex).ToArray();
         if (assignment.ShuffleQuestions) RandomNumberGenerator.Shuffle(questions.AsSpan());
@@ -179,7 +173,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             }).ToList()
         };
         RegradeRules.Recompute(attempt);
-        db.Audit?.Add(AuditAction.AttemptStarted, "Attempt", 0, participant.UserId, resolveTarget: () => attempt.Id.ToString()); // (NK3) cả làm lại.
+        db.Audit?.Add(AuditAction.AttemptStarted, "Attempt", 0, participant.UserId, resolveTarget: () => attempt.Id.ToString());
         if (attempt.DeviceConsentAt != null)
             db.Audit?.Add(AuditAction.DeviceConsentGiven, "Attempt", 0, participant.UserId, resolveTarget: () => attempt.Id.ToString());
         return attempt;
@@ -236,12 +230,11 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         if (writing) await AccountLockState.EnsureAllowedAsync(db, userId, Now);
         await AttemptLock.ParticipantAsync(db, header.ParticipantId);
         var attempt = await AttemptLock.LoadAsync(db, attemptId);
-        // Kiểm lại sau khóa: gộp tài khoản có thể vừa chuyển quyền sở hữu trong lúc request chờ.
         if (attempt.Participant.UserId != userId) throw new ForbiddenException();
         await EnsurePracticeAccessAsync(assignment, userId);
         var before = LiveState(attempt);
         if (AttemptRules.ExpireIfDue(attempt, attempt.Participant, Now)) await db.SaveChangesAsync();
-        await ObserveScreenAsync(attempt); // (H8) mọi lần đọc/ghi cũng chốt ngưỡng, không chỉ chờ worker.
+        await ObserveScreenAsync(attempt);
         if (attempt.Kind != AttemptKind.SelfReview) await CardCompletion.RefreshAsync(db, attempt.Participant, Now);
         await db.SaveChangesAsync();
         if (writing)
@@ -252,7 +245,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             if (hiddenNotice != null) throw new BusinessException(hiddenNotice);
             var currentDevice = deviceOverride ?? device.Id;
             EnsureDevice(attempt, currentDevice);
-            // (33A, B3a, 41A) làm lại đã duyệt được kiểm thành viên lúc bắt đầu, vẫn được làm khi bài đóng.
             var retake = attempt.Kind == AttemptKind.Retake && assignment.Mode == AssignmentMode.Test
                 && attempt.RetakeRequest?.Status == RetakeRequestStatus.Used
                 && attempt.RetakeRequest.ParticipantId == attempt.ParticipantId
@@ -279,7 +271,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
 
     private void AdoptDevice(Attempt attempt)
     {
-        // (B4a) lượt cũ chưa có thiết bị nhận máy đầu tiên mở nó, dưới khóa hàng.
         if (AttemptRules.IsOpen(attempt) && (attempt.ActiveDeviceId == null || attempt.Kind == AttemptKind.SelfReview)) attempt.ActiveDeviceId = device.Id;
     }
 
@@ -319,7 +310,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         }
         if (a.Kind != AttemptKind.SelfReview && a.Participant.Assignment.DeviceLock)
         {
-            await RequestDeviceChangeAsync(a, reason, signals); // (F2) không đổi máy trước khi GV duyệt.
+            await RequestDeviceChangeAsync(a, reason, signals);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             await NotifyLiveChangesAsync();
@@ -349,7 +340,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         var a = await LoadForLearnerAsync(id, userId, writing: true);
         if (AttemptRules.IsOpen(a))
         {
-            QuestionTimerRules.Pause(a, Now); // (59) chỉ dừng giờ riêng Ôn tập, hạn lượt vẫn chạy.
+            QuestionTimerRules.Pause(a, Now);
             a.Status = AttemptStatus.Paused;
             liveChanges.Add(a.Participant.AssignmentId);
         }
@@ -378,7 +369,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         await tx.CommitAsync();
         await NotifyLiveChangesAsync();
         var timer = QuestionTimerRules.Read(a, q, Now);
-        var questions = ProjectQuestions(a, false, q.Id); // Lượt đang mở: cùng bộ lọc nội dung/đáp án với trang Play.
+        var questions = ProjectQuestions(a, false, q.Id);
         return new(questions.Single(x => x.Id == q.Id), a.Questions.Count, timer.SecondsLeft, timer.Locked, timer.Expired);
     }
 
@@ -390,7 +381,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         var currentQuestion = attempt.Questions.SingleOrDefault(q => q.Id == attemptQuestionId)
             ?? throw new BusinessException("Câu hỏi không thuộc lượt này.");
         EnsureQuestionVersion(currentQuestion, questionVersion);
-        // Gửi lại cùng yêu cầu (mạng chậm, bấm hai lần): trả kết quả cũ, không ghi lần thứ hai.
         var previous = await db.AnswerSubmissions.Include(s => s.AttemptQuestion).ThenInclude(q => q.Attempt)
             .ThenInclude(a => a.Participant).ThenInclude(p => p.Assignment)
             .FirstOrDefaultAsync(s => s.ClientRequestId == clientRequestId);
@@ -415,10 +405,9 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         if (QuestionTimerRules.RejectAnswer(attempt, aq, Now))
         {
             await transaction.CommitAsync();
-            await NotifyLiveChangesAsync(); // (58B, 59) giữ khóa/timeout dù từ chối câu trả lời đến muộn.
+            await NotifyLiveChangesAsync();
             throw new BusinessException("Câu này đã hết giờ.");
         }
-        // Ôn tập không làm chủ: mỗi câu trả lời một lần, chọn là chốt.
         var test = attempt.Participant.Assignment.Mode == AssignmentMode.Test;
         if (!test && aq.AnswerCount > 0 && !MasteryRules.CanRetry(attempt, aq))
             throw new BusinessException("Câu này không được trả lời lại hoặc đã hết số lần trả lời.");
@@ -519,7 +508,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         await NotifyLiveChangesAsync();
     }
 
-    // Nộp bài: câu bỏ trống giữ 0 điểm.
     public async Task FinishAsync(long attemptId, string userId)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -543,7 +531,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         await NotifyLiveChangesAsync();
     }
 
-    // Trang bài giao phía học viên: các lượt của mình và có bắt đầu lượt mới được không.
     public async Task<(Assignment Assignment, List<Attempt> Attempts, bool CanStart, string? Reason)> GetOverviewAsync(
         int assignmentId, string userId)
     {
@@ -561,7 +548,7 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         var member = assignment.ClassroomId == null ? null : await db.ClassMembers.FirstOrDefaultAsync(m =>
             m.ClassroomId == assignment.ClassroomId && m.UserId == userId);
         var assigned = AssignmentAccess.CanStart(assignment, member, participant);
-        if (!assigned && participant == null && !await CanSelfReviewAsync(assignment, userId)) throw new ForbiddenException(); // đã rời lớp vẫn xem được bài mình đã làm (41A)
+        if (!assigned && participant == null && !await CanSelfReviewAsync(assignment, userId)) throw new ForbiddenException();
         if (participant != null && RetakeService.ExpireUnused(participant, Now))
         {
             liveChanges.Add(assignmentId);
@@ -635,7 +622,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             && reason == "Chờ giảng viên bắt đầu.";
         if (waiting && reason != "Chờ giảng viên duyệt")
         {
-            // (B1) chỉ mở trang mới vào phòng chờ; endpoint thăm dò trạng thái không tạo dữ liệu.
             await using var transaction = await db.Database.BeginTransactionAsync();
             a = await AttemptLock.LearnerAsync(db, assignmentId, userId);
             var member = await AttemptLock.MemberForLearnerAsync(db, a.ClassroomId, userId);
@@ -656,7 +642,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         var membership = await db.ClassMembers.SingleOrDefaultAsync(m => m.ClassroomId == a.ClassroomId && m.UserId == userId);
         var accessible = AssignmentAccess.CanStart(a, membership, p);
         var cards = CardCompletion.HasCards(a) ? await CardCompletion.CountsAsync(db, a, p?.Id) : null;
-        // (D5b) bộ đếm đến hạn hiển thị theo chế độ thực tế, không để view tính lịch SRS.
         if (cards != null && hiddenNotice == null && accessible
             && (a.FlashcardMode == FlashcardMode.SpacedRepetition
                 || a.FlashcardMode == FlashcardMode.LearnerChoice && p?.FlashcardMode == FlashcardMode.SpacedRepetition))
@@ -688,7 +673,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             CanStudyCards = hiddenNotice == null && accessible && p?.ApprovalStatus != ApprovalStatus.Pending && p?.ApprovalStatus != ApprovalStatus.Rejected
                 && CardCompletion.HasCards(a) && (a.OpensAt == null || a.OpensAt <= Now)
                 && (!CardCompletion.Ended(a, Now) || a.AllowFlashcardsAfterDue),
-            // (75b) thông báo lưu trên trang bài giao, đọc lại được sau khi học viên quay lại.
             RequirementsNotice = !changedParts ? null : p?.CompletionLabels.HasFlag(CompletionLabels.CompletedBeforeCardsRequired) == true
                 ? "Giảng viên đã thay đổi phần bắt buộc. Bạn giữ trạng thái Hoàn thành; khuyến khích học thêm thẻ."
                 : $"Giảng viên đã thay đổi phần bắt buộc thành {DisplayText.Of(a.RequiredParts)}. Hãy hoàn thành yêu cầu mới."
@@ -707,7 +691,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
                 x.ParticipantId == attempt.ParticipantId && x.Kind == AttemptKind.Retake
                 && (x.Status == AttemptStatus.InProgress || x.Status == AttemptStatus.Paused)).ToListAsync();
             foreach (var retake in retakes) await GetForLearnerAsync(retake.Id, userId);
-            // (68) ẩn đáp án từ lúc được duyệt làm lại cho đến khi nộp lượt làm lại, không chỉ lúc đang làm.
             retaking = retakes.Any(AttemptRules.IsOpen) || await db.RetakeRequests.AnyAsync(r =>
                 r.ParticipantId == attempt.ParticipantId && r.Status == RetakeRequestStatus.Approved && r.WindowEndsAt > Now);
         }
@@ -731,7 +714,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
         return projected;
     }
 
-    // only: chỉ dựng đúng câu đó (mở câu), số thứ tự vẫn theo cả lượt — không giải mã đề của 19 câu kia.
     public static List<PlayQuestion> ProjectQuestions(Attempt attempt, bool hasOpenRetake, long? only = null)
     {
         var a = attempt.Participant.Assignment;
@@ -743,7 +725,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
             var bodyHidden = AttemptRules.IsOpen(attempt) && snap.TimeLimitSeconds != null
                 && aq.TimerStartedAt == null && aq.TimeLeftSeconds == null && aq.State != AttemptQuestionState.LockedTimeout;
             var answered = aq.AnswerCount > 0;
-            // Ôn tập: chỉ câu đã trả lời (câu bỏ trống không hiện đáp án, kể cả sau khi lượt kết thúc — chốt 2026-11-05). Kiểm tra: chỉ sau công bố (54B, 68).
             var reveal = !bodyHidden && !SurveyRules.IsSurvey(snap.Type) && (a.Mode == AssignmentMode.Practice ? answered
                 : !AttemptRules.IsOpen(attempt) && a.AnswersPublishedAt != null && !hasOpenRetake);
             var last = aq.Submissions.Where(s => s.IsFinal).OrderByDescending(s => s.SubmittedAt).ThenByDescending(s => s.Id).FirstOrDefault();
@@ -790,7 +771,6 @@ public partial class AttemptService(AppDbContext db, TimeProvider clock, IEnumer
 
     internal static void EnsureQuestionVersion(AttemptQuestion q, int? version)
     {
-        // (19) phản hồi đến sau reset không được chấm theo đề cũ, kể cả gửi lại ClientRequestId cũ.
         if (version != null && version != q.QuestionVersion)
             throw new BusinessException("Hãy tải lại bài để nhận bản câu hỏi mới.");
     }

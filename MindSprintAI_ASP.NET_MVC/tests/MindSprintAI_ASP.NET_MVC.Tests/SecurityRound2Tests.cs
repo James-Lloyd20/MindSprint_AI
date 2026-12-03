@@ -77,7 +77,6 @@ public class SecurityRound2DbTests
         await h.Assignments.CreatePracticeAsync(otherRoom.Id, unused.Id, new(null, null, 3), owner);
         var deleted = await h.Library.CreateQuizAsync(s.Quiz.StudySetId, "Quiz đã xóa", owner);
         await h.Library.DeleteQuizAsync(deleted.Id, owner);
-        // Dữ liệu cũ có câu đã xóa trước khi giao; không gọi thao tác xóa câu của quiz đã giao.
         h.Db.Questions.Add(new() { QuizId = s.Quiz.Id, Prompt = "Câu đã xóa", Type = QuestionType.SingleChoice,
             OrderIndex = 1, DeletedAt = h.Clock.UtcNow });
         var flashcards = new FlashcardService(h.Db, h.Library, h.Clock, h.Notifier);
@@ -128,7 +127,7 @@ public class SecurityRound2DbTests
         var copy = await h.Db.StudySets.SingleAsync(x => x.OwnerId == receiver.Id && x.ClonedFromId == s.Quiz.StudySetId);
         Assert.False(await h.Db.Quizzes.AnyAsync(q => q.StudySetId == copy.Id));
         Assert.Equal(copy.Id, s.Assignment.StudySetId);
-        Assert.Equal(s.Quiz.Id, s.Assignment.QuizId); // Chỉ tham chiếu lịch sử; nội dung gốc vẫn đã xóa.
+        Assert.Equal(s.Quiz.Id, s.Assignment.QuizId);
         Assert.NotNull((await h.Db.Quizzes.FindAsync(s.Quiz.Id))!.DeletedAt);
     }
 
@@ -233,7 +232,7 @@ public class SecurityRound2DbTests
         var test = await h.Assignments.CreateTestAsync(s.Room.Id, testQuiz.Id, new(null, 60), s.Lecturer);
         await h.Assignments.StartTestAsync(test.Id, s.Lecturer);
         var taking = await h.Attempts.StartAsync(test.Id, s.Student);
-        if (legacy) s.Assignment.StudySetId = null; // Bài cũ tra bộ học qua QuizId.
+        if (legacy) s.Assignment.StudySetId = null;
         taking.Status = status; await h.Db.SaveChangesAsync();
         async Task Blocked(Func<Task> action) => Assert.Equal(TestLock, (await Assert.ThrowsAsync<BusinessException>(action)).Message);
         await Blocked(async () => await h.Attempts.StartAsync(s.Assignment.Id, s.Student));
@@ -241,7 +240,6 @@ public class SecurityRound2DbTests
         await Blocked(async () => await h.Attempts.GetForLearnerAsync(practice.Id, s.Student));
         await Blocked(async () => await h.Attempts.GetPlayQuestionsAsync(old, s.Student));
         Assert.Empty(await h.Db.AnswerSubmissions.Where(a => a.AttemptQuestion.AttemptId == practice.Id).ToListAsync());
-        // Lượt Kiểm tra vẫn đọc/trả lời được; xong bài mới mở lại Ôn tập.
         taking.Status = AttemptStatus.InProgress; await h.Db.SaveChangesAsync();
         Assert.Equal(taking.Id, (await h.Attempts.GetForLearnerAsync(taking.Id, s.Student)).Id);
         await h.Attempts.AnswerAsync(taking.Id, taking.Questions.Single().Id, Guid.NewGuid(), Correct(taking), s.Student);

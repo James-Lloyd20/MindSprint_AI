@@ -1,4 +1,3 @@
-// (63, 66, 69, B4a) thông báo chỉ gợi ý; máy chủ vẫn kiểm hạn và thiết bị cho mọi thao tác.
 (() => {
     const root = document.getElementById('play');
     if (!root || typeof signalR === 'undefined') return;
@@ -20,7 +19,6 @@
         document.getElementById('learn-notice-ok').focus();
     });
     dialog.addEventListener('hidden.bs.modal', () => {
-        // (19) cùng địa chỉ (kể cả #câu) thì assign chỉ cuộn, không tải lại; phải reload để nhận bản đề mới.
         if (redirect === location.href) location.reload();
         else if (redirect) location.assign(redirect);
         else previousFocus?.focus();
@@ -44,7 +42,7 @@
     const connection = new signalR.HubConnectionBuilder().withUrl(root.dataset.hubUrl)
         .withAutomaticReconnect([0, 2000, 10000, 30000]).build();
     connection.on('moved', moved);
-    connection.on('ended', event => notice('Lượt của bạn đã kết thúc.', event.url, true)); // (H8)
+    connection.on('ended', event => notice('Lượt của bạn đã kết thúc.', event.url, true));
     function edited() {
         notice('Giảng viên vừa sửa câu hỏi hoặc đáp án. Bấm Tải lại để thấy bản mới; câu nào bị sửa thì bạn trả lời lại câu đó.', location.href, true);
         document.getElementById('learn-notice-ok').textContent = 'Tải lại';
@@ -67,11 +65,11 @@
         try {
             await connection.invoke('JoinAttempt', Number(root.dataset.attempt));
             status.textContent = '';
-            await readState(); // (63) lấy lại hạn nếu popup bị lỡ khi mất mạng.
-            root.dispatchEvent(new CustomEvent('learn:connected')); // (59) tiếp tục giờ câu Ôn tập đã dừng khi ngắt.
+            await readState();
+            root.dispatchEvent(new CustomEvent('learn:connected'));
         } catch (error) {
             status.textContent = 'Không vào được phòng bài làm. Hãy kiểm tra kết nối hoặc tải lại trang.';
-            try { await readState(); } catch { /* Thao tác làm bài vẫn được máy chủ kiểm tra. */ }
+            try { await readState(); } catch { }
         }
     }
     async function start() {

@@ -130,7 +130,7 @@ public class Tang2Tests
         var s = await TestAsync(h);
         var a = await h.Attempts.StartAsync(s.Assignment.Id, s.Student);
         await h.Attempts.FinishAsync(a.Id, s.Student);
-        await h.Assignments.CloseNowAsync(s.Assignment.Id, s.Lecturer); // công bố chỉ sau khi phiên kết thúc
+        await h.Assignments.CloseNowAsync(s.Assignment.Id, s.Lecturer);
         Assert.False(AttemptService.CanShowScores(a.Participant));
         Assert.All(await h.Attempts.GetPlayQuestionsAsync(a, s.Student), q => Assert.Null(q.CorrectIds));
         await h.Assignments.PublishScoresAsync(s.Assignment.Id, s.Lecturer);
@@ -160,7 +160,7 @@ public class Tang2Tests
         await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.PublishAnswersAsync(s.Assignment.Id, true, s.Lecturer));
         await h.Assignments.StartTestAsync(s.Assignment.Id, s.Lecturer);
         var early = await h.Attempts.StartAsync(s.Assignment.Id, s.Student);
-        await h.Attempts.FinishAsync(early.Id, s.Student); // nộp sớm, phiên vẫn còn giờ
+        await h.Attempts.FinishAsync(early.Id, s.Student);
         await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.PublishAnswersAsync(s.Assignment.Id, true, s.Lecturer));
         await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.PublishScoresAsync(s.Assignment.Id, s.Lecturer));
 
@@ -176,7 +176,7 @@ public class Tang2Tests
         var q = a.Questions.First();
         await h.Attempts.AnswerAsync(a.Id, q.Id, Guid.NewGuid(), [AssignmentTests.CorrectOption(q)], s.Student);
         await h.Attempts.FinishAsync(a.Id, s.Student);
-        await h.Assignments.CloseNowAsync(s.Assignment.Id, s.Lecturer); // công bố chỉ sau khi phiên kết thúc
+        await h.Assignments.CloseNowAsync(s.Assignment.Id, s.Lecturer);
         var request = await Retakes(h).RequestAsync(s.Assignment.Id, "Mất mạng", s.Student);
         await Retakes(h).DecideAsync(request.Id, true, h.Clock.UtcNow.AddHours(2), s.Lecturer);
         return (s, a, request);
@@ -197,7 +197,6 @@ public class Tang2Tests
     [Fact]
     public async Task C1_DanhSachXinLamLaiCuaGiangVienChotHetHanBangKhoaHocVien()
     {
-        // 13/11/2026: chốt hết hạn ở trang chi tiết bài giờ đi qua khóa học viên (không ghi đè lần "Bắt đầu làm lại" giây cuối).
         using var h = new Harness();
         var (s, _, r) = await ApprovedAsync(h);
         h.Clock.UtcNow = r.WindowEndsAt!.Value;
@@ -389,7 +388,6 @@ public class Tang2Tests
         var (s, original, r) = await ApprovedAsync(h);
         await Assert.ThrowsAsync<BusinessException>(() => h.Assignments.PublishAnswersAsync(s.Assignment.Id, false, s.Lecturer));
         await h.Assignments.PublishAnswersAsync(s.Assignment.Id, true, s.Lecturer);
-        // (68) đã được duyệt làm lại thì ẩn đáp án cho đến khi nộp lượt làm lại.
         Assert.All(await h.Attempts.GetPlayQuestionsAsync(original, s.Student), q => Assert.Null(q.CorrectIds));
         var retake = await Retakes(h).StartAsync(r.Id, s.Student);
         Assert.All(await h.Attempts.GetPlayQuestionsAsync(original, s.Student), q => Assert.Null(q.CorrectIds));
@@ -405,7 +403,7 @@ public class Tang2Tests
         var s = await TestAsync(h);
         var a = await h.Attempts.StartAsync(s.Assignment.Id, s.Student);
         await h.Attempts.FinishAsync(a.Id, s.Student);
-        await h.Assignments.CloseNowAsync(s.Assignment.Id, s.Lecturer); // công bố chỉ sau khi phiên kết thúc
+        await h.Assignments.CloseNowAsync(s.Assignment.Id, s.Lecturer);
         await h.Assignments.PublishAnswersAsync(s.Assignment.Id, false, s.Lecturer);
         var r = await Retakes(h).RequestAsync(s.Assignment.Id, "Lỗi máy", s.Student);
         await Retakes(h).DecideAsync(r.Id, true, h.Clock.UtcNow.AddHours(1), s.Lecturer);

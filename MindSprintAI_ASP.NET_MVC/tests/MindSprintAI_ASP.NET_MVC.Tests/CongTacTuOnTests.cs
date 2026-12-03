@@ -156,7 +156,6 @@ public class CongTacTuOnPureTests
     [Fact]
     public void HaiCongTacTuOnMacDinhTat()
     {
-        // MindSprint gộp migration Tang8_CongTacTuOn vào KhoiTao: bài giao mới mặc định tắt cả hai công tắc.
         Assert.False(new Assignment().AllowQuizSelfReview);
         Assert.False(new Assignment().AllowCardSelfReview);
     }

@@ -6,9 +6,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record KanbanInput(string? Title, string? Description, DateTime? DueDate, KanbanPriority? Priority = null, KanbanStatus? Status = null);
 
-// Quy tắc lấy từ MindSprint-AI-D-n TasksController (giữ nguyên): tiêu đề 1–200, mô tả ≤ 5000, ưu tiên Thấp/Trung bình/Cao,
-// mỗi cột đánh số 0..n-1; chuyển cột/xóa thì đánh số lại. Khác bản nhóm: mọi thao tác ghi khóa theo người (sp_getapplock)
-// thay cho giao dịch Serializable — cùng kết quả, không gây deadlock khi một người mở nhiều tab.
 public sealed class KanbanService(AppDbContext db)
 {
     public const string NotFound = "Không tìm thấy công việc.";
@@ -70,7 +67,6 @@ public sealed class KanbanService(AppDbContext db)
         await tx.CommitAsync();
     }
 
-    // Người khác (hoặc mã sai) đều nhận cùng một câu, không lộ việc của người khác có tồn tại hay không.
     private async Task<KanbanTask> OwnAsync(string userId, int id) =>
         await db.KanbanTasks.SingleOrDefaultAsync(t => t.Id == id && t.UserId == userId) ?? throw new BusinessException(NotFound);
 
@@ -101,6 +97,5 @@ public sealed class KanbanService(AppDbContext db)
         return (title, description, input.Priority);
     }
 
-    // Hạn hoàn thành là một ngày (ô chọn ngày); lưu 00:00 của ngày đó, đánh dấu UTC như mọi DateTime trong DB.
     private static DateTime? DateOnly(DateTime? value) => value is { } d ? DateTime.SpecifyKind(d.Date, DateTimeKind.Utc) : null;
 }

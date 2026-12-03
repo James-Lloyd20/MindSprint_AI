@@ -1,4 +1,3 @@
-// Popup mã QR (Views/Shared/_QrPopup.cshtml): vẽ QR lần đầu mở; thư viện lỗi thì vẫn còn mã số để học viên nhập.
 document.querySelectorAll('.qr-popup').forEach(modal => {
     modal.addEventListener('show.bs.modal', () => {
         const box = modal.querySelector('.qr-popup-code');

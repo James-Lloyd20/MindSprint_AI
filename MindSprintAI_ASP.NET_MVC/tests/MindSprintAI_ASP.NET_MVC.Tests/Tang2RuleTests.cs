@@ -169,8 +169,6 @@ public class Tang2RuleTests
     }
 
     [Fact]
-    // MindSprint gộp lịch sử QuizEdu thành KhoiTao; thay test riêng migration Tang2 bằng luật chung của AGENTS.md:
-    // mọi migration sau KhoiTao chỉ thêm, không xóa/đổi tên bảng hay cột.
     public void Migration_SauKhoiTao_ChiThemKhongXoaHayDoiTen()
     {
         using var db = DatabaseFixture.NewContext();

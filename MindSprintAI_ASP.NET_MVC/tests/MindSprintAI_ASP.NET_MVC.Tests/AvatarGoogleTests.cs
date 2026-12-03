@@ -107,7 +107,6 @@ public class AvatarGooglePureTests
         var toggle = Assert.Single(forms, f => f.Contains("data-action=\"GoogleAvatarVisibility\""));
         Assert.DoesNotContain("checked=", toggle);
         if (!hasUrl) Assert.Contains("Tải ảnh của bạn lên, hoặc dùng ảnh tài khoản Google", WebUtility.HtmlDecode(html));
-        // Đổi ảnh đại diện (tải ảnh lên, 15/11): form gửi tệp, có mã chống giả mạo; action chỉ cho người đã đăng nhập.
         var upload = Assert.Single(forms, f => f.Contains("id=\"avatar-upload-form\""));
         Assert.Contains("enctype=\"multipart/form-data\"", upload);
         Assert.Contains("__RequestVerificationToken", upload);

@@ -5,8 +5,6 @@ using System.Threading.Channels;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Tên thương hiệu người dùng nhìn thấy (người dùng chốt 2026-11-07). Đổi tên chỉ sửa dòng này.
-// KHÔNG dùng cho tên ứng dụng/purpose Data Protection hay tên DB: đổi những chỗ đó làm mất khả năng giải mã dữ liệu cũ.
 public static class Brand
 {
     public const string Name = "MindSprint AI";
@@ -14,7 +12,6 @@ public static class Brand
 
 public sealed record OutgoingEmail(string To, string Subject, string HtmlBody);
 
-// Cấu hình "Smtp:*" lấy từ user-secrets (dev) hoặc biến môi trường Smtp__* (server), không để trong appsettings.
 public sealed class SmtpSettings
 {
     public string? Host { get; set; }
@@ -25,21 +22,16 @@ public sealed class SmtpSettings
     public bool Configured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(UserName) && !string.IsNullOrWhiteSpace(Password);
 }
 
-// Đưa email vào hàng đợi: trang không phải chờ máy chủ SMTP (1–3 giây), lỗi mạng tạm thời được gửi lại.
-// shortcut: hàng đợi nằm trong bộ nhớ, tắt app lúc còn email chưa gửi thì mất; đổi sang bảng Outbox trong DB nếu cần chắc chắn.
 public sealed class QueuedEmailSender(Channel<OutgoingEmail> queue, FileEmailSender? devCopy) : IEmailSender
 {
     public async Task SendAsync(string to, string subject, string htmlBody)
     {
-        // Máy dev vẫn ghi bản sao ra App_Data/emails để thử (đọc mã 2FA, link xác minh) mà không cần mở hộp thư.
         if (devCopy != null) await devCopy.SendAsync(to, subject, htmlBody);
         if (IsReservedDomain(to)) return;
         if (!queue.Writer.TryWrite(new(to, subject, htmlBody)))
             throw new BusinessException("Hệ thống đang bận gửi email. Vui lòng thử lại sau ít phút.");
     }
 
-    // Tên miền dành riêng cho thử nghiệm (RFC 2606/6761, .local của mạng nội bộ) không có hộp thư thật:
-    // gửi qua SMTP chỉ sinh thư bị trả lại, làm giảm uy tín địa chỉ gửi của MindSprint AI.
     public static bool IsReservedDomain(string address)
     {
         var at = address.LastIndexOf('@');
@@ -55,7 +47,6 @@ public sealed class SmtpEmailWorker(Channel<OutgoingEmail> queue, SmtpSettings s
 {
     public const int Attempts = 3;
 
-    // multipart/alternative: phần chữ thường trước, HTML sau (thư chỉ có HTML bị bộ lọc thư rác trừ điểm).
     public static MailMessage Build(SmtpSettings settings, OutgoingEmail email)
     {
         var message = new MailMessage(new MailAddress(settings.FromAddress ?? settings.UserName!, Brand.Name), new MailAddress(email.To))
@@ -65,18 +56,15 @@ public sealed class SmtpEmailWorker(Channel<OutgoingEmail> queue, SmtpSettings s
         };
         message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
             EmailLayout.Wrap(email.Subject, email.HtmlBody), Encoding.UTF8, "text/html"));
-        // System.Net.Mail không tự thêm Message-ID; thiếu thì Gmail tự chèn và đánh dấu SMTPIN_ADDED_MISSING (bị trừ điểm thư rác).
         message.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@{message.From!.Host}>");
         return message;
     }
 
-    // shortcut: System.Net.Mail.SmtpClient (Microsoft khuyên MailKit cho dự án mới) chỉ hỗ trợ STARTTLS (cổng 587, không 465);
-    // đủ cho Gmail + mật khẩu ứng dụng. Đổi sang MailKit nếu cần OAuth2 hoặc cổng 465.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await foreach (var email in queue.Reader.ReadAllAsync(stoppingToken))
         {
-            var domain = LogRedaction.EmailDomain(email.To); // (NK1) Chỉ tên miền + kết quả.
+            var domain = LogRedaction.EmailDomain(email.To);
             log.LogInformation("SMTP {Domain}: {Outcome}", domain, "Started");
             var sent = false;
             for (var attempt = 1; attempt <= Attempts; attempt++)
@@ -95,7 +83,6 @@ public sealed class SmtpEmailWorker(Channel<OutgoingEmail> queue, SmtpSettings s
                 catch (Exception ex) when (ex is SmtpException or IOException or InvalidOperationException or FormatException
                     && !stoppingToken.IsCancellationRequested)
                 {
-                    // Không ghi nội dung hay địa chỉ đầy đủ: email có thể chứa mã 2FA, link đặt lại mật khẩu.
                     log.LogWarning("SMTP {Domain}: {Outcome}", domain, attempt == Attempts ? "Failed" : "Retry");
                     if (attempt < Attempts) await Task.Delay(TimeSpan.FromSeconds(10 * attempt), stoppingToken);
                 }

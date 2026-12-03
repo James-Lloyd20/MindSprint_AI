@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Http;
 
 namespace MindSprintAI_ASP.NET_MVC.Models;
 
-// Trang mở được từ nhiều nơi (lời mời, báo cáo vi phạm) quay về đúng trang vừa đứng.
-// Chỉ nhận trang trước cùng máy chủ MindSprint AI; khác máy chủ, trùng chính trang này (gửi form lỗi) hoặc không có thì dùng trang mặc định.
 public static class BackLink
 {
     public static string Url(HttpRequest request, string fallback)

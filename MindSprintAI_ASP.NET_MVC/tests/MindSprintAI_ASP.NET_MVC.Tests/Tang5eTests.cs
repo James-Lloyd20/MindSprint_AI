@@ -47,7 +47,7 @@ public class Tang5ePureTests
         var handler = new FakeGeminiHandler(); await Client(handler).AskAsync("secret_header_key", [], "hỏi", context);
         using var envelope = JsonDocument.Parse(handler.Body!);
         var text = envelope.RootElement.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!;
-        Assert.Contains("CORRECT_OPTION", text); // lựa chọn luôn hiện, dấu đúng và giải thích thì không.
+        Assert.Contains("CORRECT_OPTION", text);
         Assert.DoesNotContain("isCorrect", text);
         Assert.Equal(visible, text.Contains("SECRET_EXPLANATION"));
         Assert.Equal(visible, text.Contains("correctOptionIds"));
@@ -58,7 +58,6 @@ public class Tang5ePureTests
     {
         using var db = DatabaseFixture.NewContext();
         var migrations = db.GetService<IMigrationsAssembly>();
-        // MindSprint gộp migration Tang5e vào KhoiTao: kiểm 5 bảng trợ lý AI có trên model.
         var tables = db.Model.GetEntityTypes().Select(t => t.GetTableName()).ToHashSet();
         Assert.All(new[] { "AiCitations", "AiConversations", "AiMessages", "SourceTexts", "UserApiKeys" }, t => Assert.Contains(t, tables));
         var snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(migrations.ModelSnapshot!.Model, true);
@@ -70,7 +69,6 @@ public class Tang5ePureTests
     {
         var method = controller.GetMethods().Single(m => m.Name == action && m.IsDefined(typeof(HttpPostAttribute), true));
         var parameters = method.GetParameters().Where(p => p.ParameterType != typeof(CancellationToken)).ToList();
-        // Renderer test không cấu hình routing nên action=""; kiểm tên trường trong cùng một form.
         var form = Regex.Matches(html, @"<form\b[^>]*>[\s\S]*?</form>", RegexOptions.IgnoreCase).Select(m => m.Value)
             .FirstOrDefault(f => parameters.All(p => f.Contains($"name=\"{p.Name}\"")));
         Assert.NotNull(form); Assert.Contains("__RequestVerificationToken", form);
@@ -116,7 +114,7 @@ public class Tang5ePureTests
     }
 
     [Theory]
-    [InlineData(400, "từ chối"), InlineData(401, "không hợp lệ"), InlineData(403, "không hợp lệ"), InlineData(404, "Phiên bản trợ lý")] // (G0)
+    [InlineData(400, "từ chối"), InlineData(401, "không hợp lệ"), InlineData(403, "không hợp lệ"), InlineData(404, "Phiên bản trợ lý")]
     [InlineData(429, "hết lượt dùng"), InlineData(500, "sự cố"), InlineData(503, "sự cố")]
     public async Task LoiGeminiAnhXaTiengVietKhongMangBodyHayKey(int code, string expected)
     {
@@ -174,13 +172,11 @@ public class Tang5ePureTests
     [InlineData(null), InlineData("ngắn"), InlineData("key có khoảng trắng đủ dài nhưng sai"), InlineData("<script>12345678901234567890</script>")]
     public void KeyDinhDangSaiBiLoai(string? key) => Assert.False(UserApiKeyService.ValidFormat(key));
 
-    // Hướng 2: người dùng dán kèm khoảng trắng, ngoặc hoặc cả dòng chữ từ AI Studio.
     [Theory]
     [InlineData("  AIzaSyA1234567890abcdefghijklmnopqrstuv \n", "AIzaSyA1234567890abcdefghijklmnopqrstuv")]
     [InlineData("\"AIzaSyA1234567890abcdefghijklmnopqrstuv\"", "AIzaSyA1234567890abcdefghijklmnopqrstuv")]
     [InlineData("API key: AIzaSyA1234567890abcdefghijklmnopqrstuv (Default project)", "AIzaSyA1234567890abcdefghijklmnopqrstuv")]
     [InlineData(" khoa_khac-12345 67890abcd ", "khoa_khac-1234567890abcd")]
-    // Auth key "AQ." (AI Studio tạo mặc định từ 28/05/2026) có dấu chấm; chuỗi dưới đây là giả.
     [InlineData("AQ.Ab8RN6Kfake_key-0123456789abcdefXYZ", "AQ.Ab8RN6Kfake_key-0123456789abcdefXYZ")]
     [InlineData("API Key\tAQ.Ab8RN6Kfake_key-0123456789abcdefXYZ.\n", "AQ.Ab8RN6Kfake_key-0123456789abcdefXYZ")]
     [InlineData("​AQ.Ab8RN6Kfake​_key-0123456789abcdefXYZ﻿", "AQ.Ab8RN6Kfake_key-0123456789abcdefXYZ")]
@@ -191,7 +187,6 @@ public class Tang5ePureTests
         Assert.Equal(expected, key); Assert.True(UserApiKeyService.ValidFormat(key));
     }
 
-    // Bảo mật mục 2: nhận ra khóa thử công khai của Cloudflare để cảnh báo khi chạy thật.
     [Theory]
     [InlineData("1x0000000000000000000000000000000AA", true), InlineData("2x0000000000000000000000000000000AA", true)]
     [InlineData("3x0000000000000000000000000000000AA", true), InlineData("0x4AAAAAAAreal-secret", false), InlineData("", false), InlineData(null, false)]
@@ -309,9 +304,8 @@ public class Tang5ePureTests
         Assert.DoesNotContain(key, JsonSerializer.Serialize(result));
         Assert.DoesNotContain(log.Lines, line => line.Contains(key, StringComparison.Ordinal));
         var factory = provider.GetRequiredService<IHttpClientFactory>();
-        // Hỏi đáp/kiểm tra key tự đặt hạn 30 giây; kết nối chung 120 giây cho việc tạo nội dung dài (nhóm cho 150).
         Assert.Equal(GeminiClient.LongTimeout, factory.CreateClient(nameof(GeminiClient)).Timeout);
-        Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)), (GeminiClient.AskTimeout, GeminiClient.LongTimeout)); // 03/12: 30 → 60
+        Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)), (GeminiClient.AskTimeout, GeminiClient.LongTimeout));
     }
 
     [Fact]
@@ -346,7 +340,6 @@ public sealed class FakeGeminiHandler : HttpMessageHandler
     public string Output { get; set; } = "{\"answerable\":true,\"answer\":\"Đúng theo nguồn\",\"citations\":[{\"chunkId\":1,\"quote\":\"nguồn\"}]}";
     public bool Timeout { get; set; }
     public HttpMethod? Method { get; private set; }
-    // Nội dung lỗi giống Google trả (vd. 400 kèm API_KEY_INVALID); null thì trả envelope bình thường.
     public string? ErrorBody { get; set; }
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -405,7 +398,6 @@ public class Tang5eDbTests
         await Assert.ThrowsAsync<BusinessException>(() => Sources(h).SaveAsync(s.Quiz.StudySetId, new string('a', 50001), 0, s.Lecturer));
         await Sources(h).SaveAsync(s.Quiz.StudySetId, new string('a', 50000), 0, s.Lecturer);
         Assert.Equal(50000, (await h.Db.SourceTexts.SingleAsync(x => x.StudySetId == s.Quiz.StudySetId)).Content.Length);
-        // Trình duyệt gửi xuống dòng là \r\n; đếm như trên trang (mỗi xuống dòng 1 ký tự) nên vừa 50.000 vẫn lưu được.
         var lines = string.Join("\r\n", Enumerable.Repeat(new string('b', 99), 500));
         await Sources(h).SaveAsync(s.Quiz.StudySetId, lines, 1, s.Lecturer);
         Assert.Equal(49999, (await h.Db.SourceTexts.SingleAsync(x => x.StudySetId == s.Quiz.StudySetId)).Content.Length);
@@ -504,7 +496,6 @@ public class Tang5eDbTests
         await Sources(h).SaveAsync(s.Quiz.StudySetId, "nguồn", 0, s.Lecturer);
         var state = await Ai(h).StateAsync(s.Assignment.Id, s.Student);
         Assert.False(state.HasKey); Assert.True(state.Allowed); Assert.Contains("API key", state.Reason);
-        // Có quyền nhưng chưa có key thì server vẫn từ chối câu hỏi.
         await Assert.ThrowsAsync<BusinessException>(() => Ai(h).AskAsync(s.Assignment.Id, "nguồn?", null, null, null, s.Student));
         Assert.NotNull(await h.Attempts.StartAsync(s.Assignment.Id, s.Student));
     }
@@ -609,7 +600,6 @@ public class Tang5eDbTests
         var other = await h.UserAsync("Còn đang thi"); await h.Classrooms.JoinByCodeAsync(s.ClassCode, other);
         var test = await Test(h, s); var mine = await h.Attempts.StartAsync(test.Id, s.Student);
         await h.Attempts.FinishAsync(mine.Id, s.Student); var theirs = await h.Attempts.StartAsync(test.Id, other);
-        // Dựng trạng thái dữ liệu để kiểm riêng hàng rào mọi lượt, kể cả sau mốc công bố.
         test.AnswersPublishedAt = h.Clock.UtcNow; test.AllowAiAfterTest = true; await h.Db.SaveChangesAsync();
         Assert.False((await Ai(h).StateAsync(test.Id, s.Student)).Allowed);
         await Assert.ThrowsAsync<BusinessException>(() => Ai(h).AskAsync(test.Id, "nguồn?", null, mine.Id, null, s.Student));
@@ -645,7 +635,7 @@ public class Tang5eDbTests
             CreatedAt = h.Clock.UtcNow, Messages = [new() { Role = "user", Content = "KHONG_GAN_CAU_RIENG_TU", CreatedAt = h.Clock.UtcNow }] });
         await h.Db.SaveChangesAsync(); var stats = await Ai(h).StatsAsync(s.Assignment.Id, s.Lecturer);
         Assert.Equal("6", Assert.Single(stats, x => x.QuestionId == question).Count);
-        Assert.Equal("1", Assert.Single(stats, x => x.QuestionId == null).Count); // cách C: không ẩn nhóm nhỏ
+        Assert.Equal("1", Assert.Single(stats, x => x.QuestionId == null).Count);
         var json = JsonSerializer.Serialize(stats);
         Assert.DoesNotContain("RIENG_TU", json); Assert.DoesNotContain(s.Student, json); Assert.DoesNotContain("UserId", json);
         await Assert.ThrowsAsync<ForbiddenException>(() => Ai(h).StatsAsync(s.Assignment.Id, s.Student));

@@ -10,8 +10,6 @@ public record VocabCard([property: JsonPropertyName("c")] string Category, [prop
     [property: JsonPropertyName("q")] string Question, [property: JsonPropertyName("a")] string Answer, [property: JsonPropertyName("e")] string? Example);
 public record VocabTopic(string Category, string CategoryName, string Topic, int Count);
 
-// Thư viện từ vựng hệ thống của nhóm (frontend/vocab_data.js: 3000 từ Oxford theo chủ đề + thẻ mặc định), chỉ đọc.
-// Data/Vocab/vocab.json trích bằng tools/vocab/extract-vocab.cjs. Nạp một lần khi khởi động (≈ 270 KB).
 public sealed class VocabCatalog
 {
     private sealed record File(Dictionary<string, string> Categories, List<VocabCard> Cards);
@@ -34,7 +32,6 @@ public sealed class VocabCatalog
         Cards.Where(c => c.Category == category && c.Topic == topic).ToList() is { Count: > 0 } list ? list : throw new BusinessException("Không tìm thấy chủ đề từ vựng.");
 }
 
-// "Lưu vào Thư viện của tôi": chép một chủ đề thành bộ học riêng (thẻ ghi nhớ) để dùng lại ôn lặp lại ngắt quãng, quiz, giao bài của QuizEdu.
 public sealed class VocabLibraryService(AppDbContext db, VocabCatalog catalog, StudyLibraryService library, TimeProvider clock)
 {
     public async Task<StudySet> CopyTopicAsync(string category, string topic, string userId)
@@ -42,7 +39,7 @@ public sealed class VocabLibraryService(AppDbContext db, VocabCatalog catalog, S
         var cards = catalog.TopicCards(category, topic);
         await using var tx = await db.Database.BeginTransactionAsync();
         var set = await library.CreateStudySetAsync($"{topic} ({catalog.Categories[category]})", userId);
-        set.FlashcardMode = FlashcardMode.SpacedRepetition; // từ vựng tự học: ôn lặp lại ngắt quãng như thẻ của nhóm (SM-2)
+        set.FlashcardMode = FlashcardMode.SpacedRepetition;
         var now = clock.GetUtcNow().UtcDateTime;
         db.Flashcards.AddRange(cards.Select((c, i) => new Flashcard
         {

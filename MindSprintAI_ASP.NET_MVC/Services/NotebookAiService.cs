@@ -10,12 +10,6 @@ public record TutorTurn(string Role, string Text);
 public record TutorInput(string? Question, string Action = "solve", string Style = "steps", int? HintLevel = null, string? Submission = null,
     string? Language = null, string? Code = null, string? Error = null, List<TutorTurn>? History = null);
 
-// Studio (8 loại tài liệu), gợi ý câu hỏi và Gia sư của Sổ tay AI — chuyển từ MindSprint-AI-D-n NotebookAi + TutorService.
-// Khác nhóm: dùng API key Gemini của chính người dùng (như mọi chức năng AI của QuizEdu); Flashcard/Trắc nghiệm của Studio
-// đi qua trang xem trước nhập (NotebookService.CreateStudySetAsync) thay vì lưu thẳng.
-// Studio "Flashcard"/"Trắc nghiệm" làm thử tại chỗ như nhóm (notebook.js quizHtml/pickAnswer): chỉ các dòng bản nháp đã qua
-// ExcelTemplate.ValidateRows (không lỗi). Correct là chỉ số 0-based trong Options. "Lưu thành bộ học" gửi lại đúng các dòng này
-// tới Import/Recheck → máy chủ kiểm tra lại toàn bộ → trang xem trước → Lưu (không gọi AI lần hai).
 public record StudioItem(string Front, string Back, IReadOnlyList<string> Options, IReadOnlyList<int> Correct, string? Explanation);
 
 public static class StudioItems
@@ -27,7 +21,6 @@ public static class StudioItems
         var options = Enumerable.Range(ExcelTemplate.FirstOption, ExcelTemplate.OptionCount).Select(At).ToList();
         var correct = At(ExcelTemplate.Correct).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(x => int.TryParse(x, out var n) ? n - 1 : char.ToUpperInvariant(x[0]) - 'A').Where(i => i >= 0 && i < options.Count && options[i] != "").ToList();
-        // Bỏ ô đáp án trống ở cuối (AI tạo 4 đáp án trong 6 cột); chỉ số đáp án đúng không đổi vì chỉ cắt đuôi.
         var last = options.FindLastIndex(o => o != "");
         return new StudioItem(At(ExcelTemplate.Prompt), "", options.Take(last + 1).ToList(), correct, At(ExcelTemplate.Explain) is { Length: > 0 } e ? e : null);
     }).ToList();
@@ -54,13 +47,10 @@ public sealed class NotebookAiService(NotebookService notebooks, UserApiKeyServi
         if (type == null || !StudioTypes.Contains(type)) throw new BusinessException("Loại tài liệu không hợp lệ.");
         if (focus?.Length > 500) throw new BusinessException("Trọng tâm tối đa 500 ký tự.");
         var notebook = await notebooks.GetAsync(id, userId);
-        NotebookService.Combined(notebook); // báo "Hãy thêm ít nhất một nguồn trước." khi sổ trống
+        NotebookService.Combined(notebook);
         return CheckOutput(await gemini.PromptJsonAsync(await keys.UseAsync(userId), NotebookPrompts.Studio(type, focus, Context(notebook)), NotebookPrompts.StudioSchema(type)), type);
     }
 
-    // NFR-14 của nhóm (NotebookOutputValidation): kết quả AI quá dài hoặc sơ đồ tư duy vượt khuôn (quá 3 cấp, quá 100 nút, nút quá 12 con,
-    // tiêu đề quá 100 ký tự) thì báo lỗi thay vì hiện. Bỏ luật "tiêu đề dưới 8 từ" của nhóm: một tiêu đề dài không đáng bỏ cả kết quả
-    // (người dùng mất thêm một lượt Gemini); lời nhắc vẫn yêu cầu dưới 8 từ.
     public static JsonElement CheckOutput(JsonElement value, string type)
     {
         var total = 0;
@@ -91,7 +81,6 @@ public sealed class NotebookAiService(NotebookService notebooks, UserApiKeyServi
         return CheckOutput(await gemini.PromptJsonAsync(await keys.UseAsync(userId), NotebookPrompts.Tutor(input.Action, input.Style, input.HintLevel, data), NotebookPrompts.TutorSchema(input.Action)), "tutor");
     }
 
-    // Kiểm tra đầu vào như TutorService.Validate của nhóm (câu báo lỗi giữ nguyên).
     public static void Validate(TutorInput r)
     {
         if (r.Action is not ("solve" or "check" or "hint" or "code")) throw new BusinessException("Chế độ Gia sư không hợp lệ.");
@@ -117,7 +106,6 @@ public sealed class NotebookAiService(NotebookService notebooks, UserApiKeyServi
             throw new BusinessException("Ngữ cảnh bài tập quá dài. Hãy bắt đầu bài mới.");
     }
 
-    // Ngữ cảnh nguồn như NotebookAi.BuildContext: nhãn [Sn] + tiêu đề, chia đều ngân sách ký tự cho từng nguồn.
     public static string Context(Notebook notebook)
     {
         var per = Math.Max(2_000, MaxContextChars / Math.Max(1, notebook.Sources.Count));

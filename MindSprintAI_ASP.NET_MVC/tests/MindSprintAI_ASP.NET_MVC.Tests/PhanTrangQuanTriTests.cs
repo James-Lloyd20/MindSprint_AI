@@ -2,7 +2,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Trang Quản trị: chọn số người mỗi trang (10/20/50) tách khỏi ô tìm; giá trị khác quay về 20.
 [Collection("db")]
 public class PhanTrangQuanTriTests
 {
@@ -10,8 +9,8 @@ public class PhanTrangQuanTriTests
     [InlineData(10, 1, 10, 3, 1)]
     [InlineData(10, 3, 5, 3, 3)]
     [InlineData(50, 1, 25, 1, 1)]
-    [InlineData(20, 9, 5, 2, 2)]   // trang quá lớn → trang cuối
-    [InlineData(7, 1, 20, 2, 1)]   // số dòng không cho phép → 20
+    [InlineData(20, 9, 5, 2, 2)]
+    [InlineData(7, 1, 20, 2, 1)]
     public async Task ChonSoNguoiMoiTrang(int size, int page, int rows, int pages, int shownPage)
     {
         using var h = new Harness();

@@ -4,8 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Thử tải 14/11/2026: 3 lượt hỏi đầu mỗi yêu cầu (khách hợp lệ, tài khoản còn, đang bị khóa) gộp thành 1 câu.
-// Mỗi trường hợp phải cho đúng kết quả như 3 câu cũ.
 [Collection("db")]
 public class KiemTraGopTests
 {
@@ -21,11 +19,11 @@ public class KiemTraGopTests
         h.Db.AccountLocks.Add(new AccountLock { UserId = s.Student, Kind = AccountLockKind.Violation, StartsAt = now.AddMinutes(-1), EndsAt = now.AddMinutes(-0.5) });
         h.Db.AccountLocks.Add(new AccountLock { UserId = s.Student, Kind = AccountLockKind.Violation, StartsAt = now.AddMinutes(1) });
         await h.Db.SaveChangesAsync();
-        Assert.False((await SessionCheck.LoadAsync(h.Db, s.Student, null, now))!.Locked); // khóa đã hết hạn / chưa tới giờ không tính
+        Assert.False((await SessionCheck.LoadAsync(h.Db, s.Student, null, now))!.Locked);
         h.Db.AccountLocks.Add(new AccountLock { UserId = s.Student, Kind = AccountLockKind.Protective, StartsAt = now.AddMinutes(-1) });
         await h.Db.SaveChangesAsync();
         Assert.True((await SessionCheck.LoadAsync(h.Db, s.Student, null, now))!.Locked);
-        Assert.Null(await SessionCheck.LoadAsync(h.Db, "khong-ton-tai", null, now)); // tài khoản đã xóa → đăng xuất
+        Assert.Null(await SessionCheck.LoadAsync(h.Db, "khong-ton-tai", null, now));
     }
 
     [Fact]
@@ -44,6 +42,6 @@ public class KiemTraGopTests
         guest.MergedIntoUserId = null;
         var user = await h.Db.Users.SingleAsync(u => u.Id == guest.UserId); user.LockoutEnd = DateTimeOffset.MaxValue;
         await h.Db.SaveChangesAsync();
-        Assert.Null((await SessionCheck.LoadAsync(h.Db, guest.UserId, GuestService.HashToken(token), now))!.GuestId); // khách bị khóa
+        Assert.Null((await SessionCheck.LoadAsync(h.Db, guest.UserId, GuestService.HashToken(token), now))!.GuestId);
     }
 }

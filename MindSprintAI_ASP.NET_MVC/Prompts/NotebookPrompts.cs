@@ -1,8 +1,5 @@
 namespace MindSprintAI_ASP.NET_MVC.Prompts;
 
-// Lời nhắc gửi Gemini cho Sổ tay AI (Studio, gợi ý câu hỏi) và Gia sư — chuyển gần nguyên văn từ MindSprint-AI-D-n
-// (backend/MindSprint.Api/Services/NotebookAi.cs, TutorService.cs). Đây là chỉ dẫn cho AI, người dùng không thấy;
-// để riêng thư mục này cho dễ tìm và sửa lời nhắc mà không đụng mã xử lý.
 public static class NotebookPrompts
 {
     public const string Rules =
@@ -50,10 +47,8 @@ public static class NotebookPrompts
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
 
-    // Thuộc tính (tính lúc dùng), không phải trường static: trường static khởi tạo theo thứ tự trong tệp, lúc đó Str (dòng dưới) còn null.
     public static object SuggestionSchema => Obj(new { questions = Arr(Str) }, "questions");
 
-    // ---------- Gia sư (TutorService) ----------
     public static string Tutor(string action, string style, int? hintLevel, string inputJson)
     {
         var mode = action switch

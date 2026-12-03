@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// File-only checks: these never instantiate a database fixture or start the application.
 public class GiaoDienTests
 {
     private static string Root => Tang8PureTests.Root;
@@ -29,7 +28,6 @@ public class GiaoDienTests
     [InlineData("Views/Account/Index.cshtml")]
     public void NutDoiGiaoDienCoNhanVaTrangThai(string path)
     {
-        // Header has a short visual label on narrow phones; its accessible name stays fixed.
         Assert.Matches("<button[^>]*type=\"button\"[^>]*data-theme-toggle[^>]*aria-pressed=\"false\"", Read(path));
         Assert.Contains("Giao diện tối", Read(path));
         if (path == "Views/Shared/_Layout.cshtml") Assert.Contains("aria-label=\"Giao diện tối\"", Read(path));
@@ -43,7 +41,7 @@ public class GiaoDienTests
         foreach (var path in new[] { "Views/Shared/_Layout.cshtml", "Views/Shared/JoinQr.cshtml", "wwwroot/js/theme.js" })
             foreach (var line in Read(path).Split('\n').Where(l => l.Contains("localStorage.")))
                 Assert.Matches(@"try\s*\{.*localStorage\.(getItem|setItem).*\}\s*catch", line);
-        Assert.DoesNotContain("textContent", Read("wwwroot/js/theme.js")); // nhãn cố định, chỉ aria-pressed đổi
+        Assert.DoesNotContain("textContent", Read("wwwroot/js/theme.js"));
         Assert.Contains("setAttribute('aria-pressed'", Read("wwwroot/js/theme.js"));
     }
 
@@ -70,8 +68,6 @@ public class GiaoDienTests
                 Assert.Contains("SIL OPEN FONT LICENSE", File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "OFL.txt")));
             }
         }
-        // MindSprint: font theo giao diện nhóm đang chạy (ui-refresh.css): Manrope tiêu đề, DM Sans nội dung.
-        // DM Sans không có bộ tiếng Việt nên chữ có dấu phải rơi về Inter (có bộ tiếng Việt). JetBrains Mono cho mã/đồng hồ.
         foreach (var family in new[] { "manrope", "inter", "jetbrains-mono" })
         {
             Assert.Contains("vietnamese", Read($"wwwroot/lib/fonts/{family}/metadata.json"));
@@ -79,7 +75,7 @@ public class GiaoDienTests
         }
         var fonts = Read("wwwroot/css/mindsprint-fonts.css");
         Assert.Contains("'DM Sans Variable'", fonts);
-        Assert.Contains("'DM Sans Variable', 'Inter Variable'", Read("wwwroot/css/mindsprint.css")); // chữ có dấu → Inter
+        Assert.Contains("'DM Sans Variable', 'Inter Variable'", Read("wwwroot/css/mindsprint.css"));
         Assert.Contains("--font-heading: 'Manrope Variable'", Read("wwwroot/css/mindsprint.css"));
         foreach (var pkg in new[] { "manrope@5.1.1", "dm-sans@5.1.1", "inter@5.1.1", "jetbrains-mono@5.3.0" })
             Assert.Contains(pkg, Read("wwwroot/lib/fonts/README.md"));
@@ -104,16 +100,13 @@ public class GiaoDienTests
     public void TokenVaChuyenDongTheoBanDuyet()
     {
         var css = Read("wwwroot/css/mindsprint.css");
-        // MindSprint: bảng màu giao diện nhóm ĐANG CHẠY (MindSprint-AI-D-n main, ui-refresh.css, đo lại 15/11/2026; docs/GIAO_DIEN_NHOM.md), sáng + tối.
         foreach (var token in new[] { "#C7E977", "#FFFEFA", "#202B3E", "#536071", "#EAE8E0", "#EEF6D9", "#526D31", "#191721", "#25212F", "#F5F1F9", "#B5D965" }) Assert.Contains(token, css);
-        // Không còn màu Rekal (Acid) hay màu cam lỗi thời của tokens.css 06/10.
         foreach (var old in new[] { "#D2E823", "#F3F7DC", "#09090B", "#FF7A45", "#B23E13", "#FFF0E8" }) Assert.DoesNotContain(old, css);
         Assert.Contains("[data-bs-theme=\"dark\"]", css);
         Assert.Contains("prefers-reduced-motion: reduce", css);
         Assert.Contains("outline: 3px solid var(--focus)", css);
         Assert.Contains(".mindsprint-still *", css);
         Assert.Contains("animation: none !important", css);
-        // MindSprint 15/11: trang giới thiệu QuizEdu (.home-page, dải chạy home-marquee) đã bỏ theo quyết định người dùng; không còn CSS của nó.
         Assert.DoesNotContain(".home-page", css);
         Assert.DoesNotContain("home-marquee", css);
         Assert.DoesNotContain("transition: all", css);
@@ -129,7 +122,6 @@ public class GiaoDienTests
     [Fact]
     public void KhongCoMauVietCungTrongStyleCuaView()
     {
-        // No allow-list: remaining inline styles only describe layout, wrapping and touch behavior.
         foreach (var path in Files("Views").Where(p => p.EndsWith(".cshtml")))
             foreach (Match style in Regex.Matches(File.ReadAllText(path), "style=\"([^\"]*)\"", RegexOptions.IgnoreCase))
                 Assert.DoesNotMatch(@"#|rgba?\s*\(|hsla?\s*\(|\b(color|background(?:-color)?|border(?:-color)?)\s*:\s*(?:[a-z]+)\b", style.Groups[1].Value);
@@ -159,13 +151,12 @@ public class GiaoDienTests
     [Fact]
     public void KhongConFontCuTrongTrangVaTaiNguyen()
     {
-        // MindSprint không mang docs/design/preview.html (trang xem trước thiết kế Rekal).
         foreach (var path in new[] { "Views", "wwwroot/css", "wwwroot/js" }.SelectMany(Files))
         {
             var source = File.ReadAllText(path);
             Assert.DoesNotContain("Bricolage", source, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotMatch(@"(?i)dela[ +_-]+gothic", source);
-            Assert.DoesNotContain("Space Grotesk", source, StringComparison.OrdinalIgnoreCase); // MindSprint thay bằng Manrope/DM Sans
+            Assert.DoesNotContain("Space Grotesk", source, StringComparison.OrdinalIgnoreCase);
         }
         Assert.Contains("Manrope Variable", Read("wwwroot/css/mindsprint-fonts.css"));
     }
@@ -173,13 +164,11 @@ public class GiaoDienTests
     [Fact]
     public void TrangChuCoMotTieuDeVaNamPhanCungMoTaChiaSe()
     {
-        // MindSprint 15/11 (người dùng chốt): trang chủ theo bố cục nhóm (docs/giao-dien-nhom/01–03) cho khách và người đã đăng nhập.
         var home = Read("Views/Home/Index.cshtml");
         Assert.Single(Regex.Matches(home, @"<h1\b", RegexOptions.IgnoreCase).Cast<Match>());
         Assert.Contains("ViewData[\"Description\"]", home);
         Assert.Contains("ViewData[\"OgImage\"]", home);
         foreach (var text in new[] { "Hôm nay học gì?", "Tiến độ hôm nay", "Mục tiêu hôm nay", "Bộ học của bạn", "Góc học tập của bạn" }) Assert.Contains(text, home);
-        // Khách (model null) chỉ thấy lời chào, thẻ "Hôm nay học gì?" và góc học tập; số liệu cá nhân nằm trong nhánh Model != null.
         Assert.Contains("@if (Model == null)", home);
         Assert.Contains("@if (Model != null)", home);
         var layout = Read("Views/Shared/_Layout.cshtml");
@@ -192,8 +181,6 @@ public class GiaoDienTests
     [Fact]
     public void CookieChongGiaMaoTaoTruocMenuTaiKhoanDungLuoi()
     {
-        // Lỗi trên server 16/11: khách mở /Learn/Review khi chưa có cookie → form trong menu dựng lười đặt cookie sau khi trang
-        // đã gửi một phần → trang bị cắt. Cookie phải được tạo trước khi layout ghi gì ra.
         var layout = Read("Views/Shared/_Layout.cshtml");
         var early = layout.IndexOf("Antiforgery.GetAndStoreTokens(Context)", StringComparison.Ordinal);
         Assert.InRange(early, 0, layout.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase));
@@ -207,9 +194,9 @@ public class GiaoDienTests
         {
             var html = Read(page);
             Assert.Contains("class=\"auth-card\"", html);
-            Assert.Contains("aria-current=\"page\"", html);   // tab đang ở
+            Assert.Contains("aria-current=\"page\"", html);
             Assert.Contains("<icon name=\"mail\" class=\"auth-field-icon\" />", html);
-            Assert.Contains("class=\"visually-hidden\"", html);   // ô nhập vẫn có nhãn cho trình đọc màn hình
+            Assert.Contains("class=\"visually-hidden\"", html);
         }
         Assert.Contains("data-toggle-password", Read("Views/Account/Login.cshtml"));
     }
@@ -217,11 +204,9 @@ public class GiaoDienTests
     [Fact]
     public void AnhCoKichThuocChuThayTheVaNguonCongKhai()
     {
-        // MindSprint 15/11 (người dùng chốt): khối "Nguồn ảnh" chuyển từ trang chủ sang trang Chính sách, mục 12.
         var sources = new[] { "Views/Home/Privacy.cshtml", "Views/Account/Login.cshtml", "Views/Account/Register.cshtml" }.Select(Read).ToArray();
         Assert.Contains("Nguồn ảnh", sources[0]);
         Assert.Contains("https://creativecommons.org/publicdomain/zero/1.0/", sources[0]);
-        // 16/11/2026: Đăng nhập/Đăng ký thành thẻ theo bản nhóm, không còn ảnh; trang nào còn ảnh thì vẫn phải ghi nguồn.
         foreach (var source in sources.Skip(1).Where(s => s.Contains("<img", StringComparison.OrdinalIgnoreCase)))
         {
             Assert.Contains("Nguồn ảnh", source);
@@ -233,14 +218,14 @@ public class GiaoDienTests
                 Assert.Matches("alt=\"[^\"]+\"", image.Value);
                 Assert.Matches("width=\"[1-9][0-9]*\"", image.Value);
                 Assert.Matches("height=\"[1-9][0-9]*\"", image.Value);
-                Assert.Matches("loading=\"(lazy|eager)\"", image.Value); // hero tải ngay, ảnh dưới màn đầu tải sau
+                Assert.Matches("loading=\"(lazy|eager)\"", image.Value);
             }
         }
         var home = sources[0];
         var credits = home[home.IndexOf("id=\"nguon-anh\"", StringComparison.Ordinal)..];
         foreach (Match image in Regex.Matches(home, "<img[^>]*src=\"~/img/landing/([^\"]+)\"")) Assert.Contains(image.Groups[1].Value, credits);
         Assert.Contains("Jan Kahánek", home);
-        Assert.Contains("Joanna Kosinska", home);   // ảnh bút chì không còn ở Đăng nhập/Đăng ký nhưng nguồn vẫn ghi ở trang Chính sách
+        Assert.Contains("Joanna Kosinska", home);
         Assert.True(Files("wwwroot/img/landing").Sum(p => new FileInfo(p).Length) <= 2400L * 1024);
         foreach (Match path in Regex.Matches(string.Join('\n', sources), "~/img/landing/([^\"]+\\.webp)")) Assert.True(File.Exists(Path.Combine(Root, "wwwroot/img/landing", path.Groups[1].Value)));
     }
@@ -265,7 +250,6 @@ public class GiaoDienTests
         var animated = new[] { "wwwroot/css", "wwwroot/js" }.SelectMany(Files)
             .SelectMany(p => Regex.Matches(File.ReadAllText(p), @"([^{}]+)\{([^{}]*\banimation(?:-name)?\s*:[^{}]*)\}").Cast<Match>())
             .Where(m => !Regex.IsMatch(m.Groups[2].Value, @"animation(?:-name)?\s*:\s*none\b")).ToList();
-        // MindSprint 15/11: hai chuyển động trang trí của trang giới thiệu QuizEdu đã bỏ cùng trang đó; giao diện nhóm chỉ dùng transition ngắn.
         Assert.Empty(animated);
         var reduced = css[css.IndexOf("@media (prefers-reduced-motion: reduce)", StringComparison.Ordinal)..];
         Assert.Contains("animation: none !important", reduced);
@@ -293,7 +277,7 @@ public class GiaoDienTests
             ("Views/Classrooms/Join.cshtml", new[] { "join-code" }),
             ("Views/Assignments/Details.cshtml", new[] { "assignment-due", "assignment-due-reason" }),
             ("Views/StudySets/Index.cshtml", new[] { "new-set-title", "set-title-@set.Id" }),
-            ("Views/StudySets/Details.cshtml", new[] { "new-quiz-title" }),   // 18/11: "Thêm quiz" chuyển vào trang bộ học
+            ("Views/StudySets/Details.cshtml", new[] { "new-quiz-title" }),
             ("Views/StudySets/Quiz.cshtml", new[] { "option-text-@i", "option-correct-@i", "blank-answer-@i" }),
             ("Views/Import/Preview.cshtml", new[] { "include-@i", "import-@i-@col" }) })
         {
@@ -316,7 +300,6 @@ public class GiaoDienTests
         {
             var source = Read(path);
             Assert.Contains("viewport-fit=cover", source);
-            // MindSprint: nền sáng/tối theo giao diện nhóm đang chạy (ui-refresh.css).
             Assert.Matches("<meta name=\"theme-color\" content=\"#FFFEFA\" media=\"\\(prefers-color-scheme: light\\)\"", source);
             Assert.Matches("<meta name=\"theme-color\" content=\"#191721\" media=\"\\(prefers-color-scheme: dark\\)\"", source);
         }
@@ -341,7 +324,6 @@ public class GiaoDienTests
     [Fact]
     public void KhongDungThuVienChuyenDongNgoaiVaBoMomentLanding()
     {
-        // MindSprint 15/11: script hiệu ứng của trang giới thiệu cũ đã xóa cùng trang đó.
         Assert.False(File.Exists(Path.Combine(Root, "wwwroot/js/home-moments.js")));
         Assert.DoesNotContain("home-moments.js", Read("Views/Home/Index.cshtml"));
         Assert.DoesNotContain("home-moments.js", Read("Views/Shared/_Layout.cshtml"));
@@ -356,14 +338,12 @@ public class GiaoDienTests
     [Fact]
     public void TieuDeCoDungMotDaiAcidVaNhanNgan()
     {
-        // MindSprint 15/11: trang chủ kiểu nhóm không dùng dải acid (đó là phong cách QuizEdu); nhãn nhỏ phía trên vẫn ngắn.
         var home = Read("Views/Home/Index.cshtml");
         Assert.DoesNotContain("acid-highlight", home);
         var eyebrows = Regex.Matches(home, "class=\"eyebrow\">([^<]+)<").Cast<Match>().ToList();
         Assert.NotEmpty(eyebrows);
         foreach (var label in eyebrows) Assert.InRange(label.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 6);
-        Assert.Contains("<symbol id=\"i-check\"", Read("Views/Shared/_Icons.cshtml")); // icon Lucide dùng chung thay ký tự ✓ ✗ (2026-11-09)
-        // MindSprint: giao diện nhóm dùng Manrope 800 cho logo/tiêu đề (đo 15/11); Manrope có tới 800 nên chỉ cấm 900 (sẽ bị tô đậm giả).
+        Assert.Contains("<symbol id=\"i-check\"", Read("Views/Shared/_Icons.cshtml"));
         Assert.DoesNotMatch(@"font-weight:\s*900", Read("wwwroot/css/mindsprint.css"));
     }
 

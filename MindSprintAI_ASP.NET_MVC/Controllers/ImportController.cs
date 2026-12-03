@@ -8,7 +8,7 @@ public class ImportController(ExcelImportService excel) : AppController
 {
     public async Task<IActionResult> Index(int id)
     {
-        if (id == 0) return RedirectToAction("Index", "StudySets"); // id 0 chỉ dùng cho bản nháp bộ học mới (AI), không có trang nhập Excel
+        if (id == 0) return RedirectToAction("Index", "StudySets");
         await excel.EnsureCanImportAsync(id, UserId);
         return View(id);
     }
@@ -30,20 +30,17 @@ public class ImportController(ExcelImportService excel) : AppController
         return View(await excel.PreviewAsync(id, buffer.ToArray(), file.FileName, UserId));
     }
 
-    // Tạo bằng AI (MindSprint-AI-D-n AiController): tệp hoặc chữ dán → bản nháp trong cùng trang xem trước, chưa lưu gì.
     [HttpPost, RequestSizeLimit(AiGenerateService.MaxFileBytes + 1024 * 1024), RequestFormLimits(MultipartBodyLengthLimit = AiGenerateService.MaxFileBytes + 1024 * 1024)]
     public async Task<IActionResult> AiPreview(int id, string? text, IFormFile? file, int count = 10, string kind = "quiz", string? newSetTitle = null,
         [FromServices] AiGenerateService? ai = null)
     {
         ai ??= HttpContext.RequestServices.GetRequiredService<AiGenerateService>();
-        // id = 0: "Tạo thẻ bằng AI" ở trang Thư viện (như nhóm) — bản nháp cho bộ học mới, chỉ tạo khi bấm Lưu.
         if (id == 0 && string.IsNullOrWhiteSpace(newSetTitle)) throw new BusinessException("Hãy đặt tên cho bộ học mới.");
         if (newSetTitle?.Trim().Length > 200) throw new BusinessException("Tên bộ học tối đa 200 ký tự.");
         if (file is { Length: > 0 }) text = await AiGenerateService.ExtractAsync(file) + Environment.NewLine + Environment.NewLine + text;
         return View("Preview", await ai.GenerateAsync(id, text, count, kind == "cards", UserId, id == 0 ? newSetTitle!.Trim() : null));
     }
 
-    // Dán nhiều thẻ một lúc (nhập hàng loạt của nhóm) → cùng trang xem trước như nhập Excel.
     [HttpPost]
     public async Task<IActionResult> PastePreview(int id, string? text)
     {
@@ -58,11 +55,9 @@ public class ImportController(ExcelImportService excel) : AppController
     [HttpGet, ActionName("AiPreview")]
     public IActionResult AiPreviewAgain(int id) => RedirectToAction(nameof(Index), new { id });
 
-    // Trang xem trước chỉ có sau khi gửi tệp; mở lại bằng địa chỉ (tải lại, quay lại) thì về trang chọn tệp thay vì trang lỗi.
     [HttpGet, ActionName("Preview")]
     public IActionResult PreviewAgain(int id) => RedirectToAction(nameof(Index), new { id });
 
-    // Lỗi khi kiểm tra/lưu: hiện lại bảng đang sửa (tới 500 dòng) thay vì chuyển trang làm mất hết.
     [HttpPost, RequestSizeLimit(12 * 1024 * 1024), RequestFormLimits(ValueCountLimit = 30000, ValueLengthLimit = 32768)]
     public Task<IActionResult> Recheck(ImportPreview input) => KeepFormOnErrorAsync(async () =>
     {

@@ -20,8 +20,8 @@ public class ImportPreview
 {
     public int QuizId { get; set; }
     public string FileName { get; set; } = "";
-    public string? NewSetTitle { get; set; } // QuizId = 0: bản nháp sẽ thành bộ học mới mang tên này khi bấm Lưu
-    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever] public string? Notice { get; set; } // chỉ hiện lần đầu (vd. "Chưa dùng được AI, đã tách thẻ theo quy tắc"); không gửi lại khi kiểm tra/lưu
+    public string? NewSetTitle { get; set; }
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever] public string? Notice { get; set; }
     public List<ImportEditRow> Rows { get; set; } = [];
 }
 
@@ -29,8 +29,6 @@ public static class ExcelTemplate
 {
     private static readonly SemaphoreSlim ReadSlots = new(2, 2);
     public const int MaxBytes = 5 * 1024 * 1024, MaxRows = 500;
-    // Dòng 1 tiêu đề, dòng 2 gợi ý (bắt buộc/tùy chọn, theo kiểu mẫu Quizizz), dữ liệu từ dòng 3. Người dùng chốt 13/11/2026:
-    // phần chính gọn như Quizizz, cài đặt nâng cao dồn về cuối (tô xám), đáp án đúng nhận cả số 1–6 lẫn chữ A–F, chỉ nhận mẫu mới.
     public const int FirstDataRow = 3, Prompt = 0, Type = 1, FirstOption = 2, OptionCount = 6, Correct = 8, Score = 9, Time = 10,
         Explain = 11, Tolerance = 12, CaseSensitive = 13, NoDiacritics = 14, IgnorePunctuation = 15, AnyBlankOrder = 16, PerBlank = 17, KeepOrder = 18,
         FirstAdvanced = Tolerance;
@@ -69,7 +67,6 @@ public static class ExcelTemplate
         var lastRow = FirstDataRow + MaxRows - 1;
         sheet.Range(FirstDataRow, Type + 1, lastRow, Type + 1).CreateDataValidation().List("\"" + string.Join(",", TypeNames) + "\"");
         sheet.Range(FirstDataRow, CaseSensitive + 1, lastRow, KeepOrder + 1).CreateDataValidation().List("\"Có,Không\"");
-        // Ô văn bản: gõ 1,3 không bị Excel đổi thành số 1,3 (một phẩy ba); 007 không mất số 0.
         sheet.Range(FirstDataRow, FirstOption + 1, lastRow, Correct + 1).Style.NumberFormat.Format = "@";
         Width(sheet, 42, 15, 18, 18, 18, 18, 18, 18, 22, 8, 14, 42, 16, 14, 14, 14, 14, 14, 14);
 
@@ -104,7 +101,7 @@ public static class ExcelTemplate
         top.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
         sheet.Row(2).Height = 75;
         sheet.Range(FirstDataRow, 1, FirstDataRow + MaxRows - 1, headers.Length).Style.Alignment.WrapText = true;
-        sheet.SheetView.Freeze(2, 1); // giữ tiêu đề + gợi ý và cột nội dung khi cuộn
+        sheet.SheetView.Freeze(2, 1);
     }
 
     private static void Width(IXLWorksheet sheet, params double[] widths)
@@ -154,7 +151,6 @@ public static class ExcelTemplate
                 var headers = sheetName == "CauHoi" ? Headers : CardHeaders;
                 for (var col = 0; col < headers.Length; col++)
                     if (Cell(sheet.Cell(1, col + 1)) != headers[col]) throw new BusinessException($"Sheet {sheetName}: cột {col + 1} phải có tiêu đề '{headers[col]}'. Hãy tải file mẫu mới nhất và giữ nguyên hàng tiêu đề.");
-                // Dòng 2 là dòng gợi ý của file mẫu; ai lỡ xóa dòng gợi ý thì dữ liệu bắt đầu từ dòng 2.
                 var firstRow = IsHintRow(sheet, sheetName == "CauHoi" ? Hints : CardHints) ? FirstDataRow : 2;
                 var lastRow = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 1;
                 if (lastRow - firstRow + 1 > MaxRows) throw new BusinessException($"Sheet {sheetName}: tối đa 500 dòng dữ liệu. Hãy chia thành nhiều file.");
@@ -212,7 +208,6 @@ public static class ExcelTemplate
 
     private static string Cell(IXLCell cell)
     {
-        // (79b) CachedValue không tính công thức; công thức không được nhập vào nội dung học.
         if (cell.HasFormula) throw new BusinessException("Ô này đang dùng công thức. Hãy sao chép ô rồi dán lại dạng giá trị (Dán đặc biệt → Giá trị) trước khi tải lên.");
         return cell.CachedValue.ToString(System.Globalization.CultureInfo.InvariantCulture).Trim();
     }
@@ -261,11 +256,9 @@ public static class ExcelTemplate
         return q;
     }
 
-    // Người dùng chốt 13/11/2026: nhận cả số (1–6) lẫn chữ (A–F), trộn được, cách nhau bằng dấu phẩy/chấm phẩy/khoảng trắng.
     internal static HashSet<int> CorrectIndexes(string text, string[] options)
     {
         const string Help = "Đáp án đúng ghi số thứ tự (1–6) hoặc chữ (A–F) của lựa chọn có nội dung, nhiều đáp án cách nhau bằng dấu phẩy, ví dụ 1,3 hoặc A,C.";
-        // Excel máy Việt Nam coi 1,3 là số thập phân (1.3): tách cả dấu chấm.
         var tokens = text.ToUpperInvariant().Split([',', ';', ' ', '.'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length == 0) throw new BusinessException("Chưa có đáp án đúng. " + Help);
         var result = new HashSet<int>();
@@ -285,7 +278,7 @@ public class ExcelImportService(AppDbContext db, StudyLibraryService library, Ti
 
     public async Task EnsureCanImportAsync(int quizId, string userId)
     {
-        if (quizId == 0) return; // bản nháp cho bộ học MỚI (Sổ tay AI): bộ học + quiz chỉ tạo khi bấm Lưu
+        if (quizId == 0) return;
         await library.GetOwnedQuizAsync(quizId, userId);
         if (await library.WasAssignedAsync(quizId)) throw new BusinessException("Quiz này đã được giao cho lớp nên không nhập thêm câu từ file Excel được. Hãy nhân bản bộ học rồi nhập vào bản mới.");
     }
@@ -308,14 +301,12 @@ public class ExcelImportService(AppDbContext db, StudyLibraryService library, Ti
         return ToPreview(input.QuizId, input.FileName, ExcelTemplate.ValidateRows(input.Rows), input.NewSetTitle);
     }
 
-    // Lưu xong, input.QuizId là quiz đã nhận câu (quiz mới nếu bản nháp dành cho bộ học mới) để controller chuyển tới đúng trang.
     public async Task<int> SaveAsync(ImportPreview input, string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         int? newQuizId = null;
         if (input.QuizId == 0)
         {
-            // Bộ học mới (Sổ tay AI): chỉ tạo khi lưu, cùng giao dịch với câu hỏi → AI lỗi hay bấm Hủy thì không để lại bộ rỗng.
             if (string.IsNullOrWhiteSpace(input.NewSetTitle)) throw new BusinessException("Thiếu tên bộ học mới. Hãy tạo lại bản nháp.");
             var set = await library.CreateStudySetAsync(input.NewSetTitle, userId);
             newQuizId = (await library.CreateQuizAsync(set.Id, $"Quiz — {set.Title}", userId)).Id;
@@ -323,7 +314,6 @@ public class ExcelImportService(AppDbContext db, StudyLibraryService library, Ti
         var quizId = newQuizId ?? input.QuizId;
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [Quizzes] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {quizId}");
         await EnsureCanImportAsync(quizId, userId);
-        // (79b) dữ liệu đã sửa là đầu vào mới: không tin cờ hợp lệ/đáp án đã chấm ở trang xem trước.
         var rows = ExcelTemplate.ValidateRows(input.Rows).Where(r => r.Include).ToList();
         if (rows.Any(r => r.Error != null)) throw new BusinessException(RowsHaveErrors);
         if (rows.Count == 0) throw new BusinessException("Hãy chọn ít nhất một dòng để nhập.");
@@ -339,10 +329,10 @@ public class ExcelImportService(AppDbContext db, StudyLibraryService library, Ti
                 db.Flashcards.Add(card);
             }
         }
-        db.Audit?.Add(AuditAction.ExcelImported, "Quiz", quizId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ExcelImported, "Quiz", quizId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
-        input.QuizId = quizId; // chỉ đổi sau khi đã lưu chắc chắn
+        input.QuizId = quizId;
         return rows.Count;
     }
 }

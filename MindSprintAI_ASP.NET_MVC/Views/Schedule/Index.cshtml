@@ -2,8 +2,6 @@
 @model SchedulePage
 @{
     ViewData["Title"] = "Lịch học";
-    // Bố cục trang "Lịch học" của nhóm (docs/giao-dien-nhom/09; style.css .timetable-*): lưới tuần 06:00–23:00, 50px mỗi giờ,
-    // thẻ "Lịch học tiếp theo" 240px bên phải. Thêm chuỗi ngày học tính từ hoạt động thật (StudyStatsService).
     var days = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
     string DayName(DayOfWeek d) => d switch { DayOfWeek.Monday => "Thứ Hai", DayOfWeek.Tuesday => "Thứ Ba", DayOfWeek.Wednesday => "Thứ Tư",
         DayOfWeek.Thursday => "Thứ Năm", DayOfWeek.Friday => "Thứ Sáu", DayOfWeek.Saturday => "Thứ Bảy", _ => "Chủ nhật" };
@@ -17,7 +15,6 @@
         <p>Lập kế hoạch học tập theo ngày và giờ để rèn luyện thói quen tự học.</p>
     </div>
     <div class="page-head-actions">
-        @* Như nhóm: chọn kiểu báo + bật/tắt nhắc giờ học (js/alarm.js; lựa chọn lưu ở trình duyệt này). *@
         <label class="alarm-style-field"><icon name="settings-2" />Báo thức:
             <select class="form-select form-select-sm" id="alarm-style">
                 <option value="both">Thông báo + Chuông</option>

@@ -20,7 +20,6 @@ public class AccountLock
 public class JoinCodeFailure
 {
     public long Id { get; set; }
-    // (46A, 73) 1 = tài khoản, 2 = cookie; không dùng IP để nhận dạng người học.
     public int KeyType { get; set; }
     public string KeyHash { get; set; } = "";
     public int FailCount { get; set; }
@@ -38,7 +37,6 @@ public class ContentReport
     public int? StudySetId { get; set; }
     public string Reason { get; set; } = "";
     public string? Note { get; set; }
-    // (51C) chỉ lưu nội dung bị báo cáo, không lưu bài làm/điểm hay phần khác của chủ sở hữu.
     public string ContentJson { get; set; } = "";
     public DateTime CreatedAt { get; set; }
     public ReportStatus Status { get; set; } = ReportStatus.Pending;

@@ -39,7 +39,6 @@ public class RekalDashboardTests
             new PasswordHasher<ApplicationUser>(), [], [], new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(), null!, NullLogger<UserManager<ApplicationUser>>.Instance);
         var user = await users.FindByIdAsync(s.Lecturer); user!.CurrentMode = UserMode.Lecturer; await h.Db.SaveChangesAsync();
         var controller = new HomeController(users) { ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, s.Lecturer)], "test")) } } };
-        // MindSprint 15/11 (người dùng chốt): một trang chủ kiểu nhóm cho cả hai chế độ, số liệu theo chế độ đang dùng.
         var home = new HomeService(h.Assignments, h.Attempts, h.Library, new KanbanService(h.Db), new StudyStatsService(h.Db, h.Clock), h.Clock);
         var lecturerView = Assert.IsType<HomeDashboard>(Assert.IsType<ViewResult>(await controller.Index(home)).Model);
         Assert.True(lecturerView.Lecturer);
@@ -49,7 +48,6 @@ public class RekalDashboardTests
         var learnerView = Assert.IsType<HomeDashboard>(Assert.IsType<ViewResult>(await controller.Index(home)).Model);
         Assert.False(learnerView.Lecturer);
         Assert.Null(learnerView.Teaching);
-        // Người chưa đăng nhập: cùng trang, bản cho khách (không model).
         var anonymous = new HomeController(users) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
         Assert.Null(Assert.IsType<ViewResult>(await anonymous.Index(home)).Model);
     }
@@ -65,9 +63,8 @@ public class RekalDashboardTests
         await kanban.CreateAsync(s.Student, new("Xong", null, null, null, KanbanStatus.Done));
         var view = await new HomeService(h.Assignments, h.Attempts, h.Library, kanban, new StudyStatsService(h.Db, h.Clock), h.Clock).GetAsync(student!);
         Assert.Equal(s.Assignment.Id, Assert.Single(view.Todo).Id);
-        Assert.Equal(["Đang làm", "Chưa làm"], view.Tasks.Select(t => t.Title));  // việc đang làm lên trước, việc xong không hiện
+        Assert.Equal(["Đang làm", "Chưa làm"], view.Tasks.Select(t => t.Title));
         Assert.Equal((3, 1, 33), (view.TasksTotal, view.TasksDone, view.TaskPercent));
-        // Bài đã quá hạn hoặc đã hoàn thành không mời làm nữa (cùng quy tắc "Cần làm" của Bài của tôi).
         var past = new Assignment { Id = 1, Mode = AssignmentMode.Practice, DueAt = h.Clock.UtcNow.AddMinutes(-1) };
         var done = new Assignment { Id = 2, Mode = AssignmentMode.Practice };
         var open = new Assignment { Id = 3, Mode = AssignmentMode.Practice };

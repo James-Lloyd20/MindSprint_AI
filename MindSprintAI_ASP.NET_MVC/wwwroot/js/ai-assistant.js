@@ -1,7 +1,6 @@
 (() => {
     'use strict';
 
-    // The model and source are untrusted text: construct text nodes, never HTML.
     function textElement(tag, text, classes) {
         const element = document.createElement(tag);
         element.textContent = text || '';
@@ -74,13 +73,11 @@
                 const state = await json(root.dataset.stateUrl);
                 permitted = !!state.allowed && !!state.hasKey;
                 historyAllowed = !state.locked;
-                // Khóa 71: không có gì dùng được nên ẩn cả nút, tránh làm học viên phân tâm khi đang Kiểm tra.
-                // Đóng ngăn kéo trước khi ẩn, nếu không lớp phủ (backdrop) của Bootstrap còn che trang.
                 if (state.locked) window.bootstrap?.Offcanvas.getInstance(root.querySelector('.offcanvas'))?.hide();
                 root.classList.toggle('d-none', !!state.locked);
                 const title = state.allowed ? 'Hỏi trợ lý' : 'Lịch sử trợ lý';
                 root.querySelector('[data-bs-toggle="offcanvas"]').textContent = title;
-                root.querySelector('.ai-drawer-title').textContent = state.allowed ? 'Trợ lý AI' : 'Lịch sử trợ lý AI'; // pháp lý C6
+                root.querySelector('.ai-drawer-title').textContent = state.allowed ? 'Trợ lý AI' : 'Lịch sử trợ lý AI';
                 form.classList.toggle('d-none', !permitted);
                 privateHistory.classList.toggle('d-none', !historyAllowed);
                 source.classList.toggle('d-none', !state.sourceAvailable || !!state.locked);
@@ -124,7 +121,6 @@
             const requestEpoch = epoch;
             try {
                 const conversation = await json(form.action, { method: 'POST', body: new FormData(form) });
-                // A setting change or Test lock can arrive while Gemini is answering.
                 await refresh();
                 if (historyAllowed && requestEpoch === epoch) {
                     render(conversation);
@@ -151,7 +147,7 @@
             const join = () => connection.invoke('JoinAi', Number(root.dataset.assignment));
             connection.on('ai-settings-changed', refresh);
             connection.onreconnected(async () => { await join(); await refresh(); });
-            connection.start().then(join).catch(() => { /* Recheck on focus and periodically if push is unavailable. */ });
+            connection.start().then(join).catch(() => { });
             window.addEventListener('pagehide', () => connection.stop(), { once: true });
         }
         window.addEventListener('focus', refresh);

@@ -28,7 +28,7 @@ public class AdminService(AppDbContext db, TimeProvider clock)
     public async Task<AdminUsersPage> UsersAsync(string adminId, string? search, int page, int size = DefaultPageSize)
     {
         await EnsureAsync(db, adminId, clock.GetUtcNow().UtcDateTime);
-        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedUsers, "User", "", adminId); // (NK3)
+        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminListedUsers, "User", "", adminId);
         var now = clock.GetUtcNow().UtcDateTime;
         search = (search ?? "").Trim(); page = Math.Max(1, page); size = CleanPageSize(size);
         var query = db.Users.AsNoTracking().Where(u => !u.IsGuest && (search == "" || u.DisplayName.Contains(search) || u.Email!.Contains(search)));
@@ -46,7 +46,7 @@ public class AdminService(AppDbContext db, TimeProvider clock)
     public async Task<ApplicationUser> UserAsync(string id, string adminId)
     {
         await EnsureAsync(db, adminId, clock.GetUtcNow().UtcDateTime);
-        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminViewedUser, "User", id, adminId); // (NK3)
+        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminViewedUser, "User", id, adminId);
         return await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && !u.IsGuest) ?? throw new BusinessException("Không tìm thấy tài khoản.");
     }
 
@@ -54,7 +54,6 @@ public class AdminService(AppDbContext db, TimeProvider clock)
     {
         if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500) throw new BusinessException("Nhập lý do cấp/gỡ quyền, tối đa 500 ký tự.");
         await using var tx = await db.Database.BeginTransactionAsync();
-        // (51C) cấp/gỡ đồng thời cũng phải giữ ít nhất một Admin.
         await db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'admin-role-changes', @LockMode = 'Exclusive', @LockOwner = 'Transaction'; IF @r < 0 THROW 50000, N'Không lấy được khóa Admin.', 1;");
         await EnsureAsync(db, adminId, clock.GetUtcNow().UtcDateTime);
         var target = await db.Users.SingleOrDefaultAsync(u => u.Id == targetId && !u.IsGuest && u.DeletedAt == null) ?? throw new BusinessException("Không tìm thấy tài khoản.");
@@ -64,7 +63,7 @@ public class AdminService(AppDbContext db, TimeProvider clock)
         target.IsSystemAdmin = grant;
         target.SecurityStamp = Guid.NewGuid().ToString();
         db.AdminRoleChanges.Add(new() { AdminId = adminId, TargetUserId = targetId, Granted = grant, Reason = reason.Trim(), At = clock.GetUtcNow().UtcDateTime });
-        db.Audit?.Add(grant ? AuditAction.AdminGranted : AuditAction.AdminRevoked, "User", targetId, adminId); // (NK3)
+        db.Audit?.Add(grant ? AuditAction.AdminGranted : AuditAction.AdminRevoked, "User", targetId, adminId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -78,11 +77,10 @@ public class AdminService(AppDbContext db, TimeProvider clock)
     public async Task<List<AdminRoleChange>> HistoryAsync(string adminId)
     {
         await EnsureAsync(db, adminId, clock.GetUtcNow().UtcDateTime);
-        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminViewedRoleHistory, "Admin", "", adminId); // (NK3)
+        if (db.Audit != null) await db.Audit.WriteSeparateAsync(AuditAction.AdminViewedRoleHistory, "Admin", "", adminId);
         return await db.AdminRoleChanges.AsNoTracking().OrderByDescending(x => x.At).ThenByDescending(x => x.Id).Take(100).ToListAsync();
     }
 
-    // (51C) lịch sử hiện tên + email để Admin đọc được, không hiện mã tài khoản.
     public Task<Dictionary<string, string>> UserLabelsAsync(List<string> ids) => db.Users.AsNoTracking()
         .Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => $"{u.DisplayName} ({u.Email})");
 
@@ -96,7 +94,7 @@ public class AdminService(AppDbContext db, TimeProvider clock)
             {
                 user.IsSystemAdmin = true;
                 user.SecurityStamp = Guid.NewGuid().ToString();
-                db.Audit?.Add(AuditAction.AdminGranted, "User", user.Id); // (NK3) Hệ thống cấp theo danh sách khởi tạo.
+                db.Audit?.Add(AuditAction.AdminGranted, "User", user.Id);
             }
         }
         await db.SaveChangesAsync();

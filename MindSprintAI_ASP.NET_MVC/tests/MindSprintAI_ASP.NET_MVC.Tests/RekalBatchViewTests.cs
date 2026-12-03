@@ -19,7 +19,7 @@ public class RekalBatchViewTests
         var library = Read("Views/StudySets/Index.cshtml");
         foreach (var value in new[] { "c-library-row", "Giao bài", ">Mở</a>", "ellipsis", "asp-action=\"Rename\"", "asp-action=\"Delete\"", "library-search", "library-sort" }) Assert.Contains(value, library);
         var details = Read("Views/StudySets/Details.cshtml");
-        Assert.Contains("asp-action=\"CreateQuiz\"", details);   // 18/11: thêm quiz trong trang bộ học, không còn trong thẻ Thư viện
+        Assert.Contains("asp-action=\"CreateQuiz\"", details);
         Assert.DoesNotContain("Quiz và tài liệu", library);
         Assert.Contains("data-answer-toggle", details);
         Assert.Contains("type=\"checkbox\"", details);
@@ -56,10 +56,8 @@ public class RekalBatchViewTests
     [Fact]
     public async Task TrangThongBaoDungChoNhieuControllerVanTroDungDangNhap()
     {
-        // Dựng dưới ReportsController: asp-action="Login" không ghi controller sẽ thành /Reports/Login (không tồn tại).
         Assert.Contains("asp-controller=\"Account\" asp-action=\"Login\"", Read("Views/Account/Message.cshtml"));
         var html = await Tang4ViewTests.Render("Account", "Message", "Đã gửi báo cáo cho quản trị viên.");
-        // Bộ dựng trang của test không có bảng đường dẫn (href rỗng); chỉ kiểm người chưa đăng nhập thấy nút Đăng nhập.
         Assert.Contains("Đăng nhập</a>", System.Net.WebUtility.HtmlDecode(html));
     }
 
@@ -68,7 +66,6 @@ public class RekalBatchViewTests
     [InlineData(false, "chưa được xác minh")]
     public async Task TrangLoiMoiTrongNoiRoDangTimTheoEmailNao(bool confirmed, string expected)
     {
-        // Mở email lời mời nhưng đăng nhập sai tài khoản: trang nói đang tìm theo email nào và cách xử lý.
         var html = System.Net.WebUtility.HtmlDecode(await Tang4ViewTests.Render("Invitations", "Index",
             new MindSprintAI_ASP.NET_MVC.Services.InvitationPage([], [], "gv.lan@truong.edu.vn", confirmed)));
         Assert.Contains(expected, html);
@@ -87,7 +84,6 @@ public class RekalBatchViewTests
     [Fact]
     public void NutTuChoiHoiLaiRiengTrongFormDuyet()
     {
-        // Form Duyệt/Từ chối dùng chung: chỉ nút Từ chối hỏi lại (data-confirm trên nút, site.js đọc e.submitter).
         Assert.Contains("e.submitter?.dataset?.confirm", Read("wwwroot/js/site.js"));
         foreach (var path in new[] { "Views/Assignments/_DeviceChange.cshtml", "Views/Assignments/_ApproveStranger.cshtml" })
             Assert.Matches("value=\"false\"[^>]*data-confirm=", Read(path));
@@ -96,7 +92,6 @@ public class RekalBatchViewTests
     [Fact]
     public void ThaoTacKhongHoanTacNoiRoHauQua()
     {
-        // Xóa lớp và chấm lại không đảo ngược được: câu hỏi lại phải nói điều đó, không chỉ "Xóa lớp?".
         var classroom = Read("Views/Classrooms/Details.cshtml");
         Assert.Contains("bạn không tự khôi phục lớp được", classroom);
         Assert.Contains("<h3 class=\"h6 mt-4 pt-3 border-top\">Xóa lớp</h3>", classroom);
@@ -109,16 +104,13 @@ public class RekalBatchViewTests
     public void ThanhBenCoTenNganVaThungRacChung()
     {
         var layout = Read("Views/Shared/_Layout.cshtml");
-        // MindSprint 15/11: tên mục theo menu nhóm (Trang chủ/Thư viện/Luyện tập); vào lớp bằng mã chuyển xuống nút cuối thanh bên.
         foreach (var label in new[] { "Hôm nay", "Thư viện", "Luyện tập", "Lớp", "Việc", "Quản trị", "Thùng rác", "Báo cáo" })
             Assert.Contains($"class=\"nav-short\" aria-hidden=\"true\">{label}</span>", layout);
-        // MindSprint: chuông thông báo nằm ở header ứng dụng như giao diện nhóm, không còn trong thanh bên.
         var bell = layout.Split('\n').Single(l => l.Contains("id=\"notification-bell\""));
         Assert.Contains("class=\"app-icon-btn", bell);
         Assert.True(layout.IndexOf("class=\"app-topbar\"", StringComparison.Ordinal) < layout.IndexOf("id=\"notification-bell\"", StringComparison.Ordinal));
         Assert.Contains("id=\"notification-unread\"", layout);
         Assert.Contains("asp-action=\"Trash\"", layout);
-        // Học viên cũng có báo cáo và hội thoại trợ lý trong Thùng rác, nên không giấu theo chế độ Giảng viên.
         var trashLine = layout.Split('\n').First(l => l.Contains("sidebar-trash"));
         Assert.DoesNotContain("lecturer", trashLine);
         var before = layout[..layout.IndexOf("sidebar-trash", StringComparison.Ordinal)];

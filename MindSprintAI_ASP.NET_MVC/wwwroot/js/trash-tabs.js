@@ -1,6 +1,6 @@
 (() => {
     const tabs = document.querySelector('.c-trash-tabs');
-    if (!tabs || tabs.dataset.empty) return; // Thùng rác trống: không hiện hàng lọc.
+    if (!tabs || tabs.dataset.empty) return;
     tabs.hidden = false;
     tabs.querySelectorAll('[data-trash-filter]').forEach(button => button.addEventListener('click', () => {
         tabs.querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node === button)));

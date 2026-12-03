@@ -2,7 +2,6 @@
 @inject IConfiguration Config
 @{
     ViewData["Title"] = "Kiểm tra email";
-    // Địa chỉ gửi thật (Gmail của hệ thống) để người nhận tìm thư trong mục Thư rác; máy dev không cấu hình SMTP thì không hiện.
     var sender = Config["Smtp:FromAddress"] ?? Config["Smtp:UserName"];
 }
 <div class="alert alert-info">@Model</div>

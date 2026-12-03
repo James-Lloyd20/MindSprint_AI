@@ -1,4 +1,3 @@
-/* Phần B: chi tiết lớp, bài giao và bài của học viên. Dùng token DESIGN.md. */
 .b-classroom, .b-assignment, .b-learner { min-width: 0; }
 .b-classroom :is(h1, h2, h3), .b-assignment :is(h1, h2, h3), .b-learner :is(h1, h2, h3) { overflow-wrap: anywhere; }
 .b-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -10,7 +9,6 @@
 .b-classroom :is(a:not(.btn), summary), .b-assignment :is(a:not(.btn), summary), .b-learner :is(a:not(.btn), summary) { min-height: 44px; }
 .b-section-toolbar > a, .b-class-settings a { display: inline-flex; align-items: center; gap: 8px; padding-block: 8px; }
 
-/* Mã lớp dễ chiếu và ghi chú như giấy nhắc việc trên bàn học. */
 .b-class-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 18rem); align-items: center; gap: 24px 32px; padding: 24px 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--elev-2); }
 main .b-class-entry .b-join-code { font: 700 3rem/1.25 var(--bs-font-monospace); letter-spacing: .06em; margin-block: 8px 20px; user-select: all; }
 .b-copy-status { color: var(--text-muted); margin-top: 12px; }
@@ -35,7 +33,6 @@ main a.b-class-assignment { display: flex; padding: 20px; }
 .b-classroom input, .b-assignment input { min-width: 0; }
 .b-classroom .btn, .b-assignment .btn { max-width: 100%; white-space: normal; }
 
-/* Theo dõi và kết quả đứng yên, kể cả khi bấm nút. */
 .b-assignment *, .b-assignment *::before, .b-assignment *::after,
 .b-learner *, .b-learner *::before, .b-learner *::after,
 .b-live-board *, .b-device-change * { animation: none !important; transition: none !important; }
@@ -176,7 +173,6 @@ main .b-assignment-code { font: 700 2rem/1.4 var(--bs-font-monospace); letter-sp
 }
 .b-live-table .b-adjust-toggle { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 44px; padding: 8px; font-size: .8125rem; line-height: 1.4; }
 
-/* QR giữ giấy trắng và mực đen để máy ảnh đọc được ở cả hai chế độ. */
 .b-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .b-back-icon { transform: rotate(180deg); }
 .b-code-layout { display: flex; align-items: flex-start; gap: 16px; }
@@ -198,14 +194,13 @@ main .b-assignment-code { font: 700 2rem/1.4 var(--bs-font-monospace); letter-sp
   main .b-code-layout .b-assignment-code { font-size:1.5rem; }
   .b-entry-edit form.row > :is(.col-sm-5, .col-sm-4, .col-sm-3) { width:100%; }
 }
-/* Bảng điểm: điều khiển nằm ngoài vùng cập nhật trực tiếp. */
 .b-grade-tools { margin-block: 16px; }
 .b-grade-groups, .b-grade-controls, .b-grade-pages nav { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
 .b-grade-controls { margin-top:16px; }
 .b-grade-controls label { flex:1 1 180px; font-weight:700; }
 .b-grade-groups [aria-pressed="true"], .b-grade-controls [aria-pressed="true"] { background:var(--acid); color:var(--on-acid); }
 .b-grade-pages { margin-block:16px; }
-.b-grade-pages .btn { min-width:44px; min-height:52px; } /* 52 = cao nút số; nút mũi tên (biểu tượng 20px) trước đây chỉ 48 */
+.b-grade-pages .btn { min-width:44px; min-height:52px; }
 .b-live-board .table-responsive { max-height: min(650px, 70dvh); overflow:auto; }
 .b-grade-table thead th { position:sticky; top:0; z-index:2; }
 .b-matrix-frame { overflow:auto; max-width:100%; max-height:70dvh; border:1px solid var(--line); border-radius:12px; }
@@ -241,7 +236,6 @@ main .b-assignment-code { font: 700 2rem/1.4 var(--bs-font-monospace); letter-sp
   .b-matrix tr > :first-child { width:120px; min-width:120px; max-width:120px; }
   .b-matrix tr > :nth-child(2) { min-width:88px; }
 }
-/* Trên điện thoại, thẻ học viên cuộn cùng trang để không cắt mất thao tác. */
 @media (max-width:767.98px) {
   .b-live-board .table-responsive { max-height:none; overflow:visible; }
   .b-live-board .b-grade-table { display:block; table-layout:auto; min-width:0; }
@@ -254,7 +248,6 @@ main .b-assignment-code { font: 700 2rem/1.4 var(--bs-font-monospace); letter-sp
   .b-tabs .icon, .b-tabs .b-count { flex-shrink:0; }
   .b-learner .b-retake-form { padding:16px; }
 }
-/* Danh sách lớp: giảm màu lặp, chừa chỗ cho tên dài và số liệu. */
 .b-class-list .class-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
 .b-class-list .class-create { padding:24px 16px; margin-bottom:32px; }
 .b-class-list .class-name { min-width:0; overflow-wrap:anywhere; }
@@ -269,21 +262,16 @@ main .b-assignment-code { font: 700 2rem/1.4 var(--bs-font-monospace); letter-sp
   .b-class-list .class-create > .col-md-3 { width:50%; }
 }
 
-/* Rà soát 10/11: trang hiện tại của bảng điểm là nút bị khóa nên trước đây trông như nút mờ nét đứt; tô Acid cho dễ nhận. */
 .b-grade-pages .btn[aria-current="page"], .b-grade-pages .btn[aria-current="page"]:disabled { background: var(--acid); color: var(--on-acid); border: 1px solid var(--line); border-style: solid; opacity: 1; }
 
-/* Bảng điểm trên điện thoại (11/11): mỗi học viên một thẻ gọn gồm tên, trạng thái, điểm; phần còn lại mở bằng "Xem chi tiết".
-   Chỉ áp khi gradebook-rows.js đã chạy (lớp is-collapsible), nên không có JavaScript vẫn hiện đủ. */
 @media (max-width:767.98px) {
   #assignment-live.is-collapsible .b-grade-table tr[data-row]:not(.is-open) > td:not(:first-child):not(:nth-child(2)):not(:nth-child(5)) { display:none; }
   .b-row-toggle { display:inline-flex; align-items:center; min-height:44px; margin:8px 0 0; padding:0 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); font-weight:700; }
   .b-row-toggle[aria-expanded="true"] { background:var(--muted); }
 }
 @media (min-width:768px) { .b-row-toggle { display:none !important; } }
-/* Tiêu đề cột dài ("Điểm lần đầu", "Điểm sau luyện") xuống dòng thay vì bị cắt. */
 .b-grade-table > thead > tr > th { white-space: normal; height: auto; }
 
-/* Việc cần xem ở trang lớp: từng việc ghi rõ, dẫn tới chỗ xử lý. */
 .b-attention { margin-bottom: 24px; padding: 16px 20px; border: 1px solid var(--alert-warn-line); border-radius: 16px; background: var(--alert-warn-bg); box-shadow: none; }
 .b-attention h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .b-attention ul { margin: 0; padding-left: 1.25rem; }
@@ -291,15 +279,12 @@ main .b-assignment-code { font: 700 2rem/1.4 var(--bs-font-monospace); letter-sp
 .b-attention a { display: inline-block; min-height: 44px; padding-block: 10px; font-weight: 700; }
 .b-card-attention { display: block; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--warn); color: var(--warn-text); font-size: .875rem; font-weight: 700; }
 [data-bs-theme="dark"] .b-card-attention { background: var(--muted); color: var(--warn); border-color: var(--warn); }
-/* Trang Giao bài: phần cài đặt ít dùng gom vào một mục thu gọn. */
-/* summary đã có khung chung của details; không thêm khung ngoài để khỏi lồng hai viền. */
 .b-more-settings > summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; padding-block: 8px; }
 .b-more-settings > summary .h5 { margin: 0; }
 .b-more-settings > summary::-webkit-details-marker { display: none; }
 .b-more-settings > summary::before { content: "+"; width: 1.25rem; font: 700 1.25rem/1 var(--bs-font-sans-serif); }
 .b-more-settings[open] > summary::before { content: "−"; }
 
-/* Popup mã QR: cỡ hộp thông báo; QR luôn đen trên nền trắng để quét được ở cả giao diện tối. */
 .qr-popup-code { width: min(280px, 100%); aspect-ratio: 1; margin: 0 auto 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #FFFFFF; }
 .qr-popup-code svg { display: block; width: 100%; height: 100%; }
 .qr-popup-number { font: 700 1.75rem/1.2 var(--bs-font-monospace); letter-spacing: .08em; }

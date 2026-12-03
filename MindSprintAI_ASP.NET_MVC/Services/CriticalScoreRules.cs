@@ -18,7 +18,6 @@ public static class CriticalScoreRules
         _ => null
     };
 
-    // (E3, E4) chỉ dùng bản chụp và câu trả lời cuối; không thay bất kỳ con số điểm nào.
     public static void Recompute(Attempt attempt)
     {
         attempt.CriticalLabel = CriticalLabel.None; attempt.CriticalReasons = null; attempt.FailedCriticalQuestion = false;
@@ -55,7 +54,6 @@ public static class CriticalScoreRules
     public static decimal Displayed(decimal raw, decimal max, Assignment a) => ScoreFormatter.Round(ScoreFormatter.Scale(raw, max, a.ScoreScale), a.Rounding);
 }
 
-// (E6a–E6c) quy tắc chọn nhãn/đạt theo quyết định của người dùng.
 public static class CriticalSelectionRules
 {
     public static SelectedScore FromAttempt(Attempt a) => new(a.FirstScore, a.MaxScore, a.PracticeScore,
@@ -63,7 +61,6 @@ public static class CriticalSelectionRules
 
     public static SelectedScore Average(SelectedScore score, IReadOnlyList<Attempt> done, Assignment a)
     {
-        // (E6c) một lượt chưa chấm ngăn kết luận; B chỉ liệt khi mọi lượt đều sai câu điểm liệt.
         if (done.Any(x => x.CriticalLabel == CriticalLabel.Pending)) return score with
             { CriticalLabel = CriticalLabel.Pending, CriticalReasons = null, FailedCriticalQuestion = false };
         var questionFailed = done.Count > 0 && done.All(x => x.FailedCriticalQuestion);

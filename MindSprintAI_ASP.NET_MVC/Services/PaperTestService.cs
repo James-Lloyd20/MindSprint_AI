@@ -11,9 +11,6 @@ public record PaperSettings(string? Title, DateTime? OpensAt, int DurationMinute
 public record PaperRow(string? UserId, string Name, long? AttemptId, AttemptStatus? Status, DateTime? EndedAt,
     int TextLength, int FileCount, decimal? Score, string? Comment, bool IsGuest);
 
-// Bài làm theo đề tài liệu (người dùng chốt 16/11/2026): GV tải đề PDF/Word, học viên xem đề ngay trên trang, viết bài + đính kèm
-// tệp trong giờ làm; GV chấm tay thang 10 (2 chữ số lẻ) kèm nhận xét rồi công bố cả lớp. Là một bài Kiểm tra (Mode = Test,
-// Form = Document): dùng lại toàn bộ khung giờ, GV bấm Bắt đầu, khóa thiết bị, giám sát rời màn hình, tự nộp, cộng giờ, làm lại.
 public sealed class PaperTestService(AppDbContext db, AssignmentService assignments, AttemptService attempts,
     ClassroomService classrooms, JoinCodeService codes, PaperFileStore files, TimeProvider clock)
 {
@@ -47,7 +44,7 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         string? stored = null;
         try
         {
-            stored = await files.SavePaperAsync(a.Id, bytes);   // Word đổi sang PDF ở đây
+            stored = await files.SavePaperAsync(a.Id, bytes);
             a.PaperStoredName = stored;
             a.PaperUploadedAt = Now;
             await codes.IssueAsync(JoinCodeTarget.Assignment, a.Id);
@@ -57,13 +54,12 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         }
         catch
         {
-            files.DeletePaper(a.Id, stored);   // không để lại tệp mồ côi khi tạo bài thất bại
+            files.DeletePaper(a.Id, stored);
             throw;
         }
         return a;
     }
 
-    // Đổi đề: chỉ trước khi GV bấm Bắt đầu (đã có người xem đề thì không đổi được).
     public async Task ReplacePaperAsync(int assignmentId, IFormFile? paper, string userId)
     {
         var bytes = await PaperFileStore.ReadUploadAsync(paper);
@@ -81,7 +77,6 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         files.DeletePaper(a.Id, old);
     }
 
-    // Đề: GV của lớp xem lúc nào cũng được; học viên chỉ xem khi có lượt của bài này (đang làm hoặc đã nộp).
     public async Task<(Stream File, string Name)> OpenPaperAsync(int assignmentId, string userId)
     {
         var a = await db.Assignments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == assignmentId && x.Form == AssignmentForm.Document)
@@ -98,11 +93,8 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         await db.PaperSubmissions.Include(s => s.Files).SingleOrDefaultAsync(s => s.AttemptId == attemptId)
         ?? new PaperSubmission { AttemptId = attemptId };
 
-    // Lưu bài viết (tự lưu nháp mỗi vài giây và lúc nộp). Đi qua đúng các kiểm tra của lượt làm: chủ lượt, thiết bị, còn giờ.
     public async Task<DateTime> SaveTextAsync(long attemptId, string? text, string userId)
     {
-        // Trình duyệt đếm xuống dòng là 1 ký tự (maxlength) nhưng gửi lên thành \r\n: quy về \n trước khi đếm, không thì
-        // bài dài nhiều dòng qua được ô viết mà bị từ chối mãi (lỗi trên server 16/11).
         text = (text ?? "").ReplaceLineEndings("\n");
         if (text.Length > MaxText) throw new BusinessException($"Bài viết tối đa {MaxText:N0} ký tự.");
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -141,7 +133,6 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         files.DeleteAnswer(attempt.Participant.AssignmentId, attemptId, row.StoredName);
     }
 
-    // Tệp bài nộp: chủ bài hoặc GV của lớp.
     public async Task<(Stream File, PaperFile Info)> OpenFileAsync(long fileId, string userId)
     {
         var row = await db.PaperFiles.AsNoTracking().Where(f => f.Id == fileId)
@@ -154,7 +145,6 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         return (stream, row.File);
     }
 
-    // GV chấm: chỉ lượt đã nộp (không phải lượt hủy, lượt tự ôn). Điểm chép sang lượt làm cho bảng điểm/công bố.
     public async Task GradeAsync(long attemptId, decimal? score, string? comment, string userId)
     {
         if (score is null or < 0 or > MaxScore || decimal.Round(score.Value, 2) != score.Value)
@@ -234,7 +224,6 @@ public sealed class PaperTestService(AppDbContext db, AssignmentService assignme
         return a;
     }
 
-    // Tên hiển thị: bỏ đường dẫn và ký tự điều khiển; đuôi theo loại thật của tệp.
     private static string CleanName(string? original, string stored)
     {
         var name = new string(Path.GetFileNameWithoutExtension(original ?? "").Where(c => !char.IsControl(c) && c is not ('"' or '\\' or '/')).ToArray()).Trim();

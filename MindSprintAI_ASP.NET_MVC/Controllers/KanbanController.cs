@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Controllers;
 
-// Trang "Công việc" (Kanban) của nhóm. Khách bị NotGuestFilter chặn như mọi trang cá nhân.
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class KanbanController(KanbanService kanban) : AppController
 {
@@ -26,7 +25,6 @@ public class KanbanController(KanbanService kanban) : AppController
         return RedirectToAction(nameof(Index));
     }
 
-    // Nút mũi tên (form thường) và kéo thả (fetch kèm mã chống giả mạo → lỗi trả JSON qua BusinessExceptionFilter).
     [HttpPost]
     public async Task<IActionResult> Move(int id, KanbanStatus status, int position)
     {

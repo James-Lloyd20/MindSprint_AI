@@ -6,7 +6,6 @@ namespace MindSprintAI_ASP.NET_MVC.Controllers;
 
 public record NotebookPage(List<NotebookRow> Notebooks, Notebook? Current, string? Question = null, GroundedAnswer? Answer = null);
 
-// Trang "Sổ tay AI" của nhóm. Mọi thao tác là form thường (chạy cả khi JS lỗi); nói/nghe là tiện ích JS (js/notebook.js).
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class NotebooksController(NotebookService notebooks) : AppController
 {
@@ -43,7 +42,6 @@ public class NotebooksController(NotebookService notebooks) : AppController
         return RedirectToAction(nameof(Index), new { id });
     }
 
-    // Nguồn từ đường link (như nhóm): máy chủ tải trang công khai, lấy phần chữ chính hoặc nội dung PDF.
     [HttpPost]
     public async Task<IActionResult> AddUrl(int id, string? url, [FromServices] IHttpClientFactory http)
     {
@@ -53,7 +51,6 @@ public class NotebooksController(NotebookService notebooks) : AppController
         return RedirectToAction(nameof(Index), new { id });
     }
 
-    // ---- Gọi từ js/notebook.js (fetch kèm mã chống giả mạo; lỗi nghiệp vụ trả JSON qua BusinessExceptionFilter) ----
     [HttpPost]
     public async Task<IActionResult> AskJson(int id, string? question)
     {
@@ -68,7 +65,6 @@ public class NotebooksController(NotebookService notebooks) : AppController
     public async Task<IActionResult> Studio(int id, string? type, string? focus, [FromServices] NotebookAiService ai) =>
         Json(new { type, result = await ai.StudioAsync(id, type, focus, UserId) });
 
-    // Studio Flashcard/Trắc nghiệm làm thử tại chỗ; "rows" là bản nháp để gửi tiếp sang Import/Recheck khi muốn lưu thành bộ học.
     [HttpPost]
     public async Task<IActionResult> StudioItems(int id, string kind = "quiz")
     {
@@ -107,7 +103,6 @@ public class NotebooksController(NotebookService notebooks) : AppController
         return RedirectToAction(nameof(Index), new { id });
     }
 
-    // Thẻ ghi nhớ / trắc nghiệm từ sổ tay → trang xem trước nhập (sửa, bỏ dòng rồi mới lưu vào bộ học mới).
     [HttpPost]
     public async Task<IActionResult> CreateStudySet(int id, string kind = "cards", int count = 10) =>
         View("~/Views/Import/Preview.cshtml", await notebooks.CreateStudySetAsync(id, count, kind == "cards", UserId));

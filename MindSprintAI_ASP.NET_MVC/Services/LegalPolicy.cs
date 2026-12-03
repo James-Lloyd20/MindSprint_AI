@@ -2,8 +2,6 @@ using System.Security.Claims;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Chữ chính thức ở docs/PHAP_LY_VAN_BAN.md. Sửa nội dung lớn của Chính sách/Điều khoản thì tăng CurrentVersion:
-// mọi người dùng sẽ được hỏi đồng ý lại ở lần mở trang kế tiếp.
 public static class LegalPolicy
 {
     public const int CurrentVersion = 1;
@@ -16,7 +14,6 @@ public static class LegalPolicy
         user.Identity?.IsAuthenticated == true && (AcceptedVersion(user) ?? 0) < CurrentVersion;
 }
 
-// Người dùng tự điền trên máy chạy thật (Legal__OwnerName…); còn trống thì hiện đúng chỗ cần điền.
 public sealed record LegalInfo(string OwnerName, string ContactEmail, string EffectiveDate, string Domain)
 {
     public static LegalInfo From(IConfiguration config)
@@ -30,6 +27,5 @@ public sealed record LegalInfo(string OwnerName, string ContactEmail, string Eff
     }
 }
 
-// Trang vẫn mở được khi người dùng chưa đồng ý (đọc chính sách, đồng ý, đăng xuất, trang lỗi).
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class AllowWithoutPolicyAttribute : Attribute;

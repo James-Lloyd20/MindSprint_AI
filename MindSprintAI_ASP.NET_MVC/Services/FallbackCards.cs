@@ -4,13 +4,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record FallbackCard(string Front, string Back);
 
-// Tách thẻ dự phòng khi AI không dùng được (chưa có API key Gemini, Gemini lỗi) — chuyển từ MindSprint-AI-D-n
-// frontend/script.js extractFallbackCards, giữ nguyên thứ tự và quy tắc của nhóm:
-//   1) dòng "thuật ngữ: định nghĩa" / "thuật ngữ – định nghĩa";
-//   2a) "Ta gọi … là X" / "… được gọi là X";  2b) "X là Y";  2c) câu có công thức ("bằng", "có công thức là");
-//   3) câu điều kiện "Nếu/Khi/Cho … , …" và câu ngắn một ý.
-// Bỏ dòng nhiễu (Bài tập, Câu 3, Lời giải, Trang 2…), bỏ trùng mặt trước, mỗi mặt ≥ 3 ký tự. Không gửi dữ liệu đi đâu.
-// Khác nhóm: chạy ở máy chủ (kết quả đi qua cùng trang xem trước/kiểm tra như thẻ AI); trường "ví dụ" của nhóm không có chỗ trong thẻ nên bỏ.
 public static partial class FallbackCards
 {
     public static List<FallbackCard> Extract(string? rawText, int count)
@@ -69,7 +62,6 @@ public static partial class FallbackCards
         return drafts;
     }
 
-    // cleanOcrText của nhóm (phần sửa ký hiệu PDF đã làm lúc đọc tệp, AiGenerateService.PdfSymbols).
     private static string Clean(string? s) => string.IsNullOrWhiteSpace(s) ? ""
         : Spaces().Replace(CommaSpace().Replace(CommaGlued().Replace(AiGenerateService.Clean(s), ", $1"), ", "), " ").Trim();
     private static int Words(string s) => s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;

@@ -4,13 +4,12 @@ using Xunit;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// (NK1) Trang lỗi phải hiện được cả khi cơ sở dữ liệu sập: không dùng DI, DB hay layout.
 public class Tang8ErrorPageTests
 {
     [Fact]
     public async Task TrangLoiVietTrucTiepCoMaTraCuuVaKhongCanDichVu()
     {
-        var context = new DefaultHttpContext(); // không có RequestServices: chạm DB/DI là ném lỗi
+        var context = new DefaultHttpContext();
         context.TraceIdentifier = "ma-<thu>";
         context.Response.Body = new MemoryStream();
         await ErrorPage.WriteAsync(context);
@@ -18,12 +17,11 @@ public class Tang8ErrorPageTests
         var html = await new StreamReader(context.Response.Body).ReadToEndAsync();
         Assert.Equal(500, context.Response.StatusCode);
         Assert.Contains("Mã tra cứu lỗi", html);
-        Assert.Contains("ma-&lt;thu&gt;", html); // mã được mã hóa HTML
+        Assert.Contains("ma-&lt;thu&gt;", html);
         Assert.Contains("gửi mã tra cứu lỗi ở trên cho quản trị viên", html);
         Assert.False(PlainLanguageAudit.HasJargon(html));
     }
 
-    // 404 khi mở trang: có trang báo (không DB/DI); tệp tĩnh, fetch/JSON, POST giữ 404 trơn.
     [Theory]
     [InlineData("GET", "/khong-co", "text/html,application/xhtml+xml", true)]
     [InlineData("GET", "/khong-co", "application/json", false)]
@@ -47,7 +45,6 @@ public class Tang8ErrorPageTests
         Assert.False(PlainLanguageAudit.HasJargon(html));
     }
 
-    // Kiểm thử 19/11: học viên mở /Admin nhận 403 rỗng (Chrome tưởng tệp tải về). Giờ có trang báo; fetch/JSON vẫn 403 trơn.
     [Theory]
     [InlineData("text/html,application/xhtml+xml", true)]
     [InlineData("application/json", false)]

@@ -52,6 +52,5 @@ Test dùng database riêng `MindSprintAI_Tests` (tự tạo). Máy ít RAM: tắ
 
 ## 7. Tài liệu cho nhóm
 
-- `docs/KICH_BAN_DEMO.md` — kịch bản trình diễn 10 phút
 - `docs/DOI_CHIEU_CHUC_NANG.md` — đối chiếu tính năng với bản nhóm cũ và QuizEdu
 - `docs/GIAO_DIEN_NHOM.md` + `docs/giao-dien-nhom/` — giao diện chuẩn của nhóm

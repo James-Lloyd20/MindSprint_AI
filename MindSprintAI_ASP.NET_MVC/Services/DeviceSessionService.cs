@@ -16,7 +16,6 @@ public record DevicePage(IReadOnlyList<DeviceRow> Devices);
 
 public static class DeviceSession
 {
-    // (T7) id hàng không tái sử dụng; cookie Identity được bảo vệ, không lấy mã phiên từ qem_device.
     public const string Claim = "qem_device_session";
     public static long? Id(ClaimsPrincipal? principal)
     {
@@ -54,7 +53,6 @@ public static class DeviceSession
 
 public sealed class DeviceSessionService(AppDbContext db)
 {
-    // (T7, T10) fail closed khi thiếu claim; kiểm cả chủ sở hữu, không dựa cookie nhận diện trình duyệt.
     public Task<bool> IsValidAsync(ClaimsPrincipal? principal)
     {
         var user = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -67,7 +65,6 @@ public sealed class DeviceSessionService(AppDbContext db)
     {
         if (principal.FindFirstValue(ClaimTypes.NameIdentifier) != userId) throw new ForbiddenException();
         var current = DeviceSession.Id(principal);
-        // (T6) quyền và sắp xếp ở service; view chỉ hiển thị.
         return new(await db.KnownDevices.AsNoTracking().Where(d => d.UserId == userId)
             .OrderByDescending(d => d.LastSeenAt).ThenByDescending(d => d.Id)
             .Select(d => new DeviceRow(d.Id, d.Label, d.FirstSeenAt, d.LastSeenAt, d.LastSignInIp, d.LastLocation, d.Id == current)).ToListAsync());
@@ -76,7 +73,6 @@ public sealed class DeviceSessionService(AppDbContext db)
     public async Task DeleteAsync(string userId, ClaimsPrincipal principal, long? deviceId)
     {
         if (principal.FindFirstValue(ClaimTypes.NameIdentifier) != userId) throw new ForbiddenException();
-        // (T7, T9) cùng khóa với đăng nhập: không ghi lại IP/row vừa xóa từ entity cũ.
         await using var tx = await db.Database.BeginTransactionAsync();
         await Tang7cLock.AcquireAsync(db, "device:" + userId);
         if (!await IsValidAsync(principal)) throw new ForbiddenException();
@@ -85,34 +81,30 @@ public sealed class DeviceSessionService(AppDbContext db)
         var targets = db.KnownDevices.Where(d => d.UserId == userId && d.Id != current);
         if (deviceId != null) targets = targets.Where(d => d.Id == deviceId);
         var deleted = await targets.ExecuteDeleteAsync();
-        if (deviceId != null && deleted == 0) throw new ForbiddenException(); // không lộ thiết bị người khác có tồn tại.
-        db.Audit?.Add(deviceId == null ? AuditAction.OtherDevicesSignedOut : AuditAction.DeviceDeleted, "User", userId, userId); // (NK3)
+        if (deviceId != null && deleted == 0) throw new ForbiddenException();
+        db.Audit?.Add(deviceId == null ? AuditAction.OtherDevicesSignedOut : AuditAction.DeviceDeleted, "User", userId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
 }
 
-// (T7) chỉ chạy kiểm DB khi Identity thực sự kiểm stamp (1 phút), không thêm query mỗi request.
 public sealed class DeviceSecurityStampValidator(IOptions<SecurityStampValidatorOptions> options,
     SignInManager<ApplicationUser> signIn, ILoggerFactory logger, DeviceSessionService sessions)
     : SecurityStampValidator<ApplicationUser>(options, signIn, logger)
 {
     protected override async Task<ApplicationUser?> VerifySecurityStamp(ClaimsPrincipal? principal)
     {
-        // (T10) phiên cũ thiếu mã bị từ chối ngay trong lượt kiểm, không cần truy vấn user.
         if (!GuestAccess.IsGuest(principal) && DeviceSession.Id(principal) == null) return null;
         var user = await base.VerifySecurityStamp(principal);
-        // (T10) khách có cơ chế phiên riêng ở GuestSessionMiddleware, không có đăng nhập T2.
         return user != null && (user.IsGuest || await sessions.IsValidAsync(principal)) ? user : null;
     }
 }
 
-// (T7) tracker hiện không giữ hàm Abort; từ chối + đóng ở lần gọi/kết nối lại kế tiếp.
 public sealed class DeviceSessionHubFilter(DeviceSessionService sessions) : IHubFilter
 {
     private async Task CheckAsync(HubCallerContext context)
     {
-        if (GuestAccess.IsGuest(context.User)) return; // phiên khách được kiểm riêng, giữ luồng làm bài khách.
+        if (GuestAccess.IsGuest(context.User)) return;
         if (await sessions.IsValidAsync(context.User)) return;
         context.Abort();
         throw new HubException("Bạn đã bị đăng xuất khỏi thiết bị này. Hãy đăng nhập lại.");

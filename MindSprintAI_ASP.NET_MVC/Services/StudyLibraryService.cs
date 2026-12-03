@@ -27,7 +27,6 @@ public static class QuestionRules
     public static string? ValidateTimeLimit(int? seconds) => seconds is < 5 or > 3600
         ? "Giờ riêng phải từ 5 đến 3600 giây, hoặc để trống." : null;
 
-    // Điều kiện "Sẵn sàng giao" của một câu (32A). Trả về null nếu hợp lệ.
     public static string? Validate(Question q)
     {
         if (ValidateTimeLimit(q.TimeLimitSeconds) is { } timerError) return timerError;
@@ -63,7 +62,6 @@ public static class QuestionRules
 
 public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = null, ILearnNotifier? notifier = null)
 {
-    // (D5b) bộ đếm cá nhân dùng chung truy vấn với chuông; view chỉ hiển thị.
     public async Task<(Dictionary<int, int> Sets, int Total)> SrsDueCountsAsync(string userId)
     {
         var counts = await new SrsDueService(db, clock ?? TimeProvider.System).PersonalCountsAsync(userId);
@@ -71,7 +69,6 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
     }
 
     public const int MaxCategory = 60;
-    // Gợi ý sẵn = ba danh mục của nhóm; người dùng gõ tên khác thì thành danh mục mới (như "Tạo danh mục mới" của nhóm).
     public static readonly string[] SuggestedCategories = ["Tiếng Anh", "Lập trình", "Kiến thức chung"];
     public static string? CleanCategory(string? category)
     {
@@ -83,7 +80,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
     {
         var set = new StudySet { Title = RequireText(title, "Tên bộ học"), OwnerId = userId, Category = CleanCategory(category) };
         db.StudySets.Add(set);
-        db.Audit?.Add(AuditAction.StudySetCreated, "StudySet", set.Id, userId, resolveTarget: () => set.Id.ToString()); // (NK3)
+        db.Audit?.Add(AuditAction.StudySetCreated, "StudySet", set.Id, userId, resolveTarget: () => set.Id.ToString());
         await db.SaveChangesAsync();
         return set;
     }
@@ -93,7 +90,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         var set = await GetOwnedStudySetAsync(studySetId, userId);
         set.Title = RequireText(title, "Tên bộ học");
         set.Category = CleanCategory(category);
-        db.Audit?.Add(AuditAction.StudySetEdited, "StudySet", studySetId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.StudySetEdited, "StudySet", studySetId, userId);
         await db.SaveChangesAsync();
     }
 
@@ -102,13 +99,11 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
             .Include(s => s.Quizzes.Where(q => q.DeletedAt == null && q.ArchivedAt == null))
             .OrderByDescending(s => s.CreatedAt).ToListAsync();
 
-    // (48A, C3; người dùng chốt 2026-11-05) giao được bộ học của mình hoặc bộ học lớp này đã dùng; bộ học riêng của GV khác không hiện.
     public async Task<List<StudySet>> ListAssignableAsync(int classroomId, string userId)
     {
         var lecturers = db.ClassMembers.Where(m => m.ClassroomId == classroomId && m.Classroom.DeletedAt == null
             && m.Status == ClassMemberStatus.Active && (m.Role == ClassRole.MainLecturer || m.Role == ClassRole.AssistantLecturer));
         if (!await lecturers.AnyAsync(m => m.UserId == userId)) throw new ForbiddenException();
-        // (5b) bộ học bị Admin ẩn không hiện trong danh sách giao bài.
         return await db.StudySets.Where(s => s.DeletedAt == null && s.ArchivedAt == null && s.HiddenByAdminAt == null && (s.OwnerId == userId
                 || db.Assignments.Any(a => a.ClassroomId == classroomId && a.StudySetId == s.Id)))
             .Include(s => s.Quizzes.Where(q => q.DeletedAt == null && q.ArchivedAt == null)).OrderByDescending(s => s.CreatedAt).ToListAsync();
@@ -118,7 +113,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
     {
         var set = await db.StudySets.FirstOrDefaultAsync(s => s.Id == studySetId && s.DeletedAt == null && s.ArchivedAt == null)
             ?? throw new BusinessException("Không tìm thấy bộ học.");
-        if (set.OwnerId != userId) throw new ForbiddenException(); // chỉ chủ bộ học (C3)
+        if (set.OwnerId != userId) throw new ForbiddenException();
         return set;
     }
 
@@ -127,7 +122,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         await GetOwnedStudySetAsync(studySetId, userId);
         var quiz = new Quiz { StudySetId = studySetId, Title = RequireText(title, "Tên quiz") };
         db.Quizzes.Add(quiz);
-        db.Audit?.Add(AuditAction.QuizCreated, "Quiz", quiz.Id, userId, resolveTarget: () => quiz.Id.ToString()); // (NK3)
+        db.Audit?.Add(AuditAction.QuizCreated, "Quiz", quiz.Id, userId, resolveTarget: () => quiz.Id.ToString());
         await db.SaveChangesAsync();
         return quiz;
     }
@@ -153,13 +148,11 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
     }
 
     public Task<bool> HasAttemptsAsync(int quizId) =>
-        // (27, 49B) sau bàn giao, bản chụp vẫn tham chiếu câu gốc dù bài giao đã trỏ sang bản sao.
         db.Attempts.AnyAsync(a => a.Participant.Assignment.QuizId == quizId || a.Questions.Any(q => q.Question.QuizId == quizId));
 
     public Task<bool> WasAssignedAsync(int quizId) =>
         db.Quizzes.AnyAsync(q => q.Id == quizId && (q.EverAssignedAt != null || db.Assignments.Any(a => a.QuizId == q.Id)));
 
-    // Thêm câu (questionId = null) hoặc sửa câu. expectedVersion chống ghi đè khi hai tab cùng sửa.
     public Task<Question> SaveChoiceQuestionAsync(int quizId, int? questionId, int? expectedVersion,
         ChoiceQuestionInput input, string userId, QuestionEditKind editKind = QuestionEditKind.Content, int extraSessionMinutes = 0)
     {
@@ -193,12 +186,11 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
             throw new BusinessException("Quiz đã được giao nên không xóa câu được. Muốn sửa nhiều, hãy nhân bản bộ học rồi sửa bản sao.");
         var question = quiz.Questions.FirstOrDefault(q => q.Id == questionId && q.DeletedAt == null)
             ?? throw new BusinessException("Không tìm thấy câu hỏi.");
-        // Câu chưa giao chỉ xóa mềm; job 30 ngày mới dọn cả lựa chọn, ô và lịch sử nháp.
         question.DeletedAt = EditNow;
         var order = 0;
         foreach (var q in quiz.Questions.Where(q => q.Id != questionId && q.DeletedAt == null).OrderBy(q => q.OrderIndex))
             q.OrderIndex = order++;
-        db.Audit?.Add(AuditAction.QuestionDeleted, "Question", questionId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.QuestionDeleted, "Question", questionId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -217,12 +209,11 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         var j = i + Math.Sign(direction);
         if (i < 0 || j < 0 || j >= list.Count) return;
         (list[i].OrderIndex, list[j].OrderIndex) = (list[j].OrderIndex, list[i].OrderIndex);
-        db.Audit?.Add(AuditAction.QuestionEdited, "Question", questionId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.QuestionEdited, "Question", questionId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
 
-    // "Sẵn sàng giao" (32A): một câu lỗi thì cả quiz chưa giao được; trả lỗi theo số câu.
     public async Task<IReadOnlyList<string>> MarkReadyAsync(int quizId, string userId)
     {
         var quiz = await GetOwnedQuizAsync(quizId, userId);
@@ -233,7 +224,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         if (errors.Count == 0)
         {
             quiz.Status = QuizStatus.Ready;
-            db.Audit?.Add(AuditAction.QuizEdited, "Quiz", quizId, userId); // (NK3)
+            db.Audit?.Add(AuditAction.QuizEdited, "Quiz", quizId, userId);
             await db.SaveChangesAsync();
         }
         return errors;
@@ -245,11 +236,10 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         if (await WasAssignedAsync(quizId))
             throw new BusinessException("Quiz đã được giao nên không chuyển về Nháp được.");
         quiz.Status = QuizStatus.Draft;
-        db.Audit?.Add(AuditAction.QuizEdited, "Quiz", quizId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.QuizEdited, "Quiz", quizId, userId);
         await db.SaveChangesAsync();
     }
 
-    // Xóa bộ học/quiz chưa từng giao: chỉ ẩn (DeletedAt); khôi phục và tự xóa sau 30 ngày ở tầng 5.
     public async Task DeleteQuizAsync(int quizId, string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -262,7 +252,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
             quiz.ArchivedAt = EditNow;
         }
         quiz.DeletedAt = EditNow;
-        db.Audit?.Add(AuditAction.QuizDeleted, "Quiz", quizId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.QuizDeleted, "Quiz", quizId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -278,7 +268,7 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         await EnsureAssignmentsEndedAsync(used);
         if (set.EverAssignedAt != null || await used.AnyAsync()) set.ArchivedAt = EditNow;
         set.DeletedAt = EditNow;
-        db.Audit?.Add(AuditAction.StudySetDeleted, "StudySet", studySetId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.StudySetDeleted, "StudySet", studySetId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -333,7 +323,6 @@ public partial class StudyLibraryService(AppDbContext db, TimeProvider? clock = 
         }
     }
 
-    // Cột tên giới hạn 200 ký tự (AppDbContext); báo lỗi dễ hiểu thay vì để CSDL từ chối thành trang "Có lỗi xảy ra".
     private static string RequireText(string? value, string field) =>
         string.IsNullOrWhiteSpace(value) ? throw new BusinessException($"{field} không được để trống.")
         : value.Trim().Length > 200 ? throw new BusinessException($"{field} tối đa 200 ký tự.") : value.Trim();

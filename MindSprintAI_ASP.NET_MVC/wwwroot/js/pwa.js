@@ -1,4 +1,3 @@
-// Đăng ký service worker (cài ứng dụng + trang báo mất mạng) và nút "Cài đặt ứng dụng" ở trang Cài đặt (như nhóm).
 (() => {
     if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
     const button = document.getElementById('pwa-install');

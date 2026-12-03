@@ -1,11 +1,9 @@
 @model List<ClassMember>
-@* Lớp học viên đã tham gia (trang Lớp, chế độ Học viên): lưới thẻ pastel như lớp của giảng viên và Thư viện (kiểu thẻ của nhóm). *@
 <div class="class-grid my-classes">
     @foreach (var m in Model)
     {
         <article class="class-card my-class">
             <span class="class-initial" aria-hidden="true">@(m.Classroom.Name.Trim().FirstOrDefault())</span>
-            @* Góp ý 17/11: bấm tên lớp vào trang lớp (bài của lớp, xếp hạng); trước đây thẻ lớp không bấm được. *@
             @if (m.Status == ClassMemberStatus.Active) { <a class="class-name my-class-name stretched-link" asp-controller="Classrooms" asp-action="Room" asp-route-id="@m.ClassroomId">@m.Classroom.Name</a> }
             else { <span class="class-name my-class-name">@m.Classroom.Name</span> }
             <span class="class-tags">

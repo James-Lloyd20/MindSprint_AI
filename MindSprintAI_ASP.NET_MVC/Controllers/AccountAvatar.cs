@@ -24,7 +24,6 @@ public partial class AccountController
         return RedirectToAction(nameof(Index));
     }
 
-    // Chỉ chủ tài khoản xem được ảnh của mình (ảnh chỉ hiện ở thanh trên và trang Tài khoản). ?v= đổi khi đổi ảnh nên trình duyệt giữ lâu được.
     [Authorize, HttpGet, ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> AvatarImage([FromServices] AvatarService avatars) =>
         await avatars.ReadAsync(UserId) is { } image ? File(image.Bytes, image.Type) : NotFound();

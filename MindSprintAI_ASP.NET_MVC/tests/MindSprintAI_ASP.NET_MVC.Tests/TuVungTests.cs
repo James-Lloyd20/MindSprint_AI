@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Thư viện từ vựng hệ thống chuyển từ MindSprint-AI-D-n (vocab_data.js + defaultFlashcards).
 [Collection("db")]
 public class TuVungTests
 {
@@ -24,7 +23,7 @@ public class TuVungTests
     [Theory]
     [InlineData("english|Đồ dùng học tập", 10)]
     [InlineData("all|", 5)]
-    [InlineData("general|", 3)] // danh mục chỉ 1 thẻ: vẫn đủ 4 đáp án nhờ lấy nhiễu danh mục khác
+    [InlineData("general|", 3)]
     public void TracNghiemTuVungDuBonDapAnCoDapAnDung(string pick, int count)
     {
         var controller = new MindSprintAI_ASP.NET_MVC.Controllers.VocabController(Catalog, null!);
@@ -48,7 +47,6 @@ public class TuVungTests
         Assert.Equal(expected.Select(c => c.Question), cards.Select(c => c.Front));
         Assert.StartsWith(expected[0].Answer, cards[0].Back);
         Assert.Equal(Enumerable.Range(0, cards.Count), cards.Select(c => c.OrderIndex));
-        // Lưu hai lần = hai bộ riêng (người dùng có thể đã sửa bộ đầu); chủ đề sai không tạo bộ rỗng.
         await service.CopyTopicAsync("english", "Đồ dùng học tập", u);
         await Assert.ThrowsAsync<BusinessException>(() => service.CopyTopicAsync("english", "Không có", u));
         Assert.Equal(2, await h.Db.StudySets.CountAsync(s => s.OwnerId == u));

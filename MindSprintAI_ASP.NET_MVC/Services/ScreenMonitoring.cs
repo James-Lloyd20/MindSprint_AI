@@ -11,14 +11,14 @@ public record ScreenReply(int Count, string? Banner, bool Ended, string ReviewUr
 public record OfflineLeave(ScreenLeaveKind Kind, int AgoSeconds, int? Seconds);
 public static class ScreenMonitoringRules
 {
-    public const int OfflineLimit = 20; // (H10) tối đa số lần rời lúc mất mạng được báo lại mỗi lượt
+    public const int OfflineLimit = 20;
     public static int Seconds(ScreenLeave leave, DateTime now) => Math.Max(0, (int)((leave.EndedAt ?? now) - leave.StartedAt).TotalSeconds);
     public static bool Countable(ScreenLeaveKind kind) => kind is ScreenLeaveKind.Hidden or ScreenLeaveKind.OtherWindow or ScreenLeaveKind.PageExit;
     public static void Update(ScreenLeave leave, DateTime now, bool close = false)
     {
         if (leave.EndedAt != null) return;
         leave.DurationSeconds = Seconds(leave, now);
-        leave.Counted = Countable(leave.Kind) && leave.DurationSeconds >= 2; // (H5, H8)
+        leave.Counted = Countable(leave.Kind) && leave.DurationSeconds >= 2;
         if (close) leave.EndedAt = now < leave.StartedAt ? leave.StartedAt : now;
     }
     public static void CloseAll(Attempt a, DateTime now)
@@ -39,7 +39,7 @@ public static class ScreenMonitoringRules
     }
     public static string? Banner(int? seconds, int count, int? limit) => seconds == null ? null
         : $"Bạn vừa rời màn hình làm bài {seconds} giây. Giảng viên đã được báo."
-            + (limit is int n && n > count ? $" Còn {n - count} lần nữa bài sẽ tự nộp." : ""); // đã đủ N thì bài đã nộp, không nhắc "còn 0 lần".
+            + (limit is int n && n > count ? $" Còn {n - count} lần nữa bài sẽ tự nộp." : "");
     public static string EndText(Attempt a) => a.EndReason == AttemptEndReason.ScreenLeaveLimit
         ? $"Tự nộp vì rời màn hình đến lần thứ {a.AutoSubmitLeaves}" : DisplayText.Of(a.EndReason);
     public static string KindText(ScreenLeaveKind kind) => kind switch
@@ -53,7 +53,6 @@ public static class ScreenMonitoringRules
 
 public partial class AttemptService
 {
-    // (H2) clientAt chỉ dùng để nhận định dạng giao thức; tuyệt đối không dùng tính giờ.
     public async Task<ScreenReply> ScreenEventAsync(long id, string userId, string action, ScreenLeaveKind? kind = null, DateTimeOffset? clientAt = null,
         IReadOnlyList<OfflineLeave>? offline = null)
     {
@@ -67,21 +66,19 @@ public partial class AttemptService
         await using var tx = await db.Database.BeginTransactionAsync();
         var a = await LoadForLearnerAsync(id, userId, writing: true);
         if (!a.MonitorScreen || a.DeviceConsentAt == null) throw new ForbiddenException();
-        var lastSeen = a.MonitorHeartbeatAt ?? a.StartedAt; // (H10) mốc trước khi mất mạng, đọc trước khi tín hiệu này ghi đè.
+        var lastSeen = a.MonitorHeartbeatAt ?? a.StartedAt;
         if (!AttemptRules.IsOpen(a))
         {
-            // (H10) bài đã kết thúc: chỉ ghi vào nhật ký, không tự nộp hay chuông.
             if (action == "offline") { AddOfflineLeaves(a, lastSeen, offline!, a.EndedAt ?? Now); await db.SaveChangesAsync(); }
             await tx.CommitAsync(); await NotifyLiveChangesAsync();
             return new(a.ScreenLeaves.Count(l => l.Counted), null, true, $"/Learn/Review/{id}");
         }
-        // (H2) bền qua restart, dùng cùng khóa hàng; cả heartbeat cũng chịu hạn mức.
         if (a.MonitorWindowAt == null || a.MonitorWindowAt <= Now.AddMinutes(-1))
         { a.MonitorWindowAt = Now; a.MonitorEventCount = 0; }
         if (a.MonitorEventCount >= 60) throw new BusinessException("Bạn thao tác quá nhanh. Hãy chờ một chút.");
         a.MonitorEventCount++;
         var screenBefore = ScreenState(a);
-        await ObserveScreenAsync(a); // bắt lại cả khoảng mất tín hiệu trước heartbeat này.
+        await ObserveScreenAsync(a);
         foreach (var loss in a.ScreenLeaves.Where(l => l.Kind == ScreenLeaveKind.SignalLoss && l.EndedAt == null))
             ScreenMonitoringRules.Update(loss, Now, true);
         a.MonitorHeartbeatAt = Now;
@@ -91,7 +88,6 @@ public partial class AttemptService
         {
             if (kind == null) throw new BusinessException("Chọn việc vừa xảy ra.");
             if (open == null) a.ScreenLeaves.Add(new() { Kind = kind.Value, StartedAt = Now });
-            // (H2) blur/hidden/pagehide cùng một lần rời, giữ mốc sớm nhất và loại cụ thể nhất.
             else if (kind == ScreenLeaveKind.PageExit || kind == ScreenLeaveKind.Hidden && open.Kind == ScreenLeaveKind.OtherWindow)
                 open.Kind = kind.Value;
         }
@@ -102,19 +98,13 @@ public partial class AttemptService
         }
         else if (action == "offline") returnedSeconds = AddOfflineLeaves(a, lastSeen, offline!, Now);
         await ObserveScreenAsync(a);
-        if (ScreenState(a) != screenBefore) liveChanges.Add(a.Participant.AssignmentId); // gồm cả start/end giữa hai lần quan sát.
+        if (ScreenState(a) != screenBefore) liveChanges.Add(a.Participant.AssignmentId);
         await db.SaveChangesAsync(); await tx.CommitAsync(); await NotifyLiveChangesAsync();
         if (!AttemptRules.IsOpen(a)) await notifier.AttemptAsync(id, "ended", new(AttemptId: id, Url: $"/Learn/Review/{id}"));
         var count = a.ScreenLeaves.Count(l => l.Counted);
         return new(count, ScreenMonitoringRules.Banner(returnedSeconds, count, a.AutoSubmitLeaves), !AttemptRules.IsOpen(a), $"/Learn/Review/{id}");
     }
 
-    // Lối nhanh (người dùng duyệt 13/11/2026 sau thử tải: tín hiệu "vẫn đang làm" 10 giây/máy chiếm ~70% yêu cầu, mỗi tín hiệu lại
-    // nạp cả bài làm + kiểm mọi quy tắc). Khi CHẮC CHẮN không có gì phải xử lý thì chỉ ghi "lần cuối thấy" bằng một câu UPDATE
-    // (khóa đúng dòng lượt làm). Chỉ cần một điều kiện sai → trả false → đi lối đầy đủ như cũ (ghi rời/quay lại, mất tín hiệu ≥45 giây,
-    // tự nộp N lần, chuông GV, hết giờ, máy khác, vượt 60 tín hiệu/phút). Lối nhanh không chốt "câu hết giờ riêng": việc đó vẫn xảy ra
-    // khi mở câu/lưu câu trả lời/nộp bài/công việc nền, kết quả chấm không đổi.
-    // (H10) Không tin giờ máy học viên: mọi mốc bị kẹp trong [lần cuối máy chủ nhận tín hiệu, until]. Trả thời lượng lần rời cuối đã đóng (dòng nhắc H4).
     private int? AddOfflineLeaves(Attempt a, DateTime lastSeen, IReadOnlyList<OfflineLeave> items, DateTime until)
     {
         static DateTime Clamp(DateTime v, DateTime lo, DateTime hi) => v > hi ? hi : v < lo ? lo : v;
@@ -127,7 +117,6 @@ public partial class AttemptService
             var leave = new ScreenLeave { Kind = item.Kind, StartedAt = start, ReportedOffline = true };
             if (item.Seconds == null && !ended)
             {
-                // vẫn đang ở ngoài: mở lần rời, lần "end" kế tiếp đóng như thường; đã có lần rời đang mở thì là cùng một lần.
                 if (!a.ScreenLeaves.Any(l => l.EndedAt == null && ScreenMonitoringRules.Countable(l.Kind))) a.ScreenLeaves.Add(leave);
                 continue;
             }
@@ -142,10 +131,7 @@ public partial class AttemptService
     {
         var deviceId = device.Id;
         var header = await db.Attempts.Where(a => a.Id == id).Select(a => new { a.Participant.AssignmentId, a.Participant.UserId }).SingleOrDefaultAsync();
-        if (header == null || header.UserId != userId) return false; // để lối đầy đủ báo lỗi như cũ
-        // Tài khoản 2 rà 13/11/2026: phải xếp hàng cùng các yêu cầu khác của chính học viên (khóa chung bài + khóa "ngăn kéo"),
-        // và lấy giờ SAU khi có khóa; nếu không, câu UPDATE dưới READ_COMMITTED_SNAPSHOT có thể đọc danh sách lần rời cũ
-        // và "nuốt" lần quay lại vừa gửi. Không nạp bài làm: chỉ hai câu khóa nhẹ + một câu UPDATE.
+        if (header == null || header.UserId != userId) return false;
         await using var tx = await db.Database.BeginTransactionAsync();
         await AttemptLock.LearnerLockOnlyAsync(db, header.AssignmentId, userId);
         var now = Now;
@@ -173,12 +159,11 @@ public partial class AttemptService
               AND (a.AutoSubmitLeaves IS NULL OR (SELECT COUNT(*) FROM ScreenLeaves l WHERE l.AttemptId = a.Id AND l.Counted = 1) < a.AutoSubmitLeaves)
               AND (a.MonitorWindowAt IS NULL OR a.MonitorWindowAt <= {windowStart} OR a.MonitorEventCount < 60)
             """);
-        if (rows != 1) return false; // tx bị hủy khi thoát; lối đầy đủ chạy trong giao dịch riêng
+        if (rows != 1) return false;
         await tx.CommitAsync();
         return true;
     }
 
-    // (H3) chỉ những gì bảng GV hiển thị; heartbeat không đổi gì thì không bắt GV tải lại bảng.
     private static (int, bool, bool, bool) ScreenState(Attempt a) => (a.ScreenLeaves.Count(l => l.Counted),
         a.ScreenLeaves.Any(l => l.EndedAt == null && ScreenMonitoringRules.Countable(l.Kind)),
         a.ScreenLeaves.Any(l => l.EndedAt == null && l.Kind == ScreenLeaveKind.SignalLoss), AttemptRules.IsOpen(a));
@@ -188,20 +173,18 @@ public partial class AttemptService
         if (!a.MonitorScreen || a.DeviceConsentAt == null) return;
         var before = ScreenState(a);
         foreach (var leave in a.ScreenLeaves) ScreenMonitoringRules.Update(leave, Now);
-        // (H2) heartbeat dừng dù kết nối vẫn còn cũng phải được phát hiện; dùng mốc disconnect của tracker khi có.
         var last = a.MonitorHeartbeatAt ?? a.StartedAt;
         var lossAt = a.DisconnectedAt is DateTime disconnected && disconnected > last ? disconnected : last;
         if (AttemptRules.IsOpen(a) && Now - last >= TimeSpan.FromSeconds(45) && !a.ScreenLeaves.Any(l => l.Kind == ScreenLeaveKind.SignalLoss && l.EndedAt == null))
-            a.ScreenLeaves.Add(new() { Kind = ScreenLeaveKind.SignalLoss, StartedAt = lossAt <= Now ? lossAt : Now }); // (H11) tính từ tín hiệu cuối, gần thời gian mất mạng thật
+            a.ScreenLeaves.Add(new() { Kind = ScreenLeaveKind.SignalLoss, StartedAt = lossAt <= Now ? lossAt : Now });
         var count = a.ScreenLeaves.Count(l => l.Counted);
         if (count > 0 && !a.LeaveBellSent)
         {
-            a.LeaveBellSent = true; // (H3, F11) đánh dấu cả khi mọi GV tắt chuông, không báo muộn khi bật lại.
+            a.LeaveBellSent = true;
             await BellLecturersAsync(a, NotificationType.ScreenLeave, "Học viên vừa rời màn hình làm bài. Hãy xem tab Giám sát làm bài của bài giao.");
         }
         if (AttemptRules.IsOpen(a) && a.AutoSubmitLeaves is int limit && count >= limit)
         {
-            // (H8) cùng End với hết giờ: chấm nháp, làm chủ, trạng thái, điểm liệt và đóng giờ câu.
             AttemptRules.End(a, a.Participant, AttemptEndReason.ScreenLeaveLimit, Now);
             await CardCompletion.RefreshAsync(db, a.Participant, Now);
         }
@@ -218,7 +201,6 @@ public partial class AttemptService
         await AttemptLock.LearnerAsync(db, header.AssignmentId, header.UserId);
         await AttemptLock.ParticipantAsync(db, header.ParticipantId);
         var a = await AttemptLock.LoadAsync(db, id);
-        // Đọc người làm trước khi khóa: khách vừa gộp vào tài khoản thì lượt đã sang người khác → thả khóa, đọc lại (13/11/2026).
         if (a.ParticipantId != header.ParticipantId) { await tx.RollbackAsync(); await tx.DisposeAsync(); if (retry) await CheckScreenAsync(id, false); return; }
         var wasOpen = AttemptRules.IsOpen(a);
         AttemptRules.ExpireIfDue(a, a.Participant, Now);
@@ -228,7 +210,6 @@ public partial class AttemptService
     }
 }
 
-// (H2, H8) máy chủ tự phát hiện mất tín hiệu và đủ 2 giây, không chờ học viên quay lại.
 public sealed class ScreenMonitorWorker(IServiceScopeFactory scopes, ILogger<ScreenMonitorWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -238,7 +219,7 @@ public sealed class ScreenMonitorWorker(IServiceScopeFactory scopes, ILogger<Scr
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                using var run = new WorkerRun(logger, nameof(ScreenMonitorWorker)); // (NK1)
+                using var run = new WorkerRun(logger, nameof(ScreenMonitorWorker));
                 using var scope = scopes.CreateScope();
                 try
                 {

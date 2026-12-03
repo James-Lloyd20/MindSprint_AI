@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Không dùng fixture SQL: các quy tắc chấm phải kiểm được độc lập.
 public class Tang3GradingTests
 {
     [Theory]

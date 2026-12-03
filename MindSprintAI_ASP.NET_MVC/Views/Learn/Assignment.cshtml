@@ -29,12 +29,12 @@
         }
     </dl>
 </header>
-@if (!GuestAccess.IsGuest(User) && a.Form != AssignmentForm.Document)   @* bài theo đề không có câu hỏi cho trợ lý AI *@
+@if (!GuestAccess.IsGuest(User) && a.Form != AssignmentForm.Document)
 {
     <partial name="_AiAssistant" model="@(new AiPanelModel(a.Id))" />
 }
 @if (Model.HiddenContentNotice != null) { <p class="alert alert-warning" role="status">@Model.HiddenContentNotice</p> }
-@if (!GuestAccess.IsGuest(User) && a.Form != AssignmentForm.Document)   @* bài theo đề không có câu hỏi cho trợ lý AI *@
+@if (!GuestAccess.IsGuest(User) && a.Form != AssignmentForm.Document)
 {
 <div class="d-flex flex-wrap gap-3 mb-2 b-learner-links">
     @if (a.QuizId != null) { <a asp-controller="Reports" asp-action="Create" asp-route-targetType="Quiz" asp-route-targetId="@a.QuizId" asp-route-assignmentId="@a.Id"><icon name="flag" />Báo lỗi bài này</a> }
@@ -103,7 +103,6 @@ else if (!Model.ShowScores && ended.Count > 0)
 }
 else if (Model.CanStart)
 {
-    @* Bài kiểm tra tính giờ ngay khi bấm nên hỏi lại; bài ôn tập vào luôn. *@
     <form method="post" asp-action="Start" asp-route-id="@a.Id" class="mb-4"
           data-confirm="@(a.Mode == AssignmentMode.Test ? $"Bắt đầu bài kiểm tra? Đồng hồ{(a.DurationMinutes is { } minutes ? $" {minutes} phút" : "")} sẽ chạy ngay khi bạn bấm Đồng ý." : null)">
         @if (Model.PersonalDeadline != null)

@@ -2,7 +2,6 @@ namespace MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 public enum CriticalLabel { None = 0, Pending = 1, Failed = 2 }
 
-// (D3b) mỗi đánh giá cùng giao dịch với tiến độ, kể cả khi chưa đến hạn.
 public class FlashcardReview
 {
     public long Id { get; set; }

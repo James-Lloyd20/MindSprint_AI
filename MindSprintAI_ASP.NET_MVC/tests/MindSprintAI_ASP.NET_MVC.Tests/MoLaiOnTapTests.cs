@@ -9,7 +9,6 @@ namespace MindSprintAI_ASP.NET_MVC.Tests;
 [Collection("db")]
 public class MoLaiOnTapTests
 {
-    // Các ca R1–R3 cũ dựng bài đã được giảng viên bật tự ôn.
     private static async Task<Scenario> SelfReviewScenarioAsync(Harness h, int questions = 3, PracticeSettings? settings = null)
     {
         var s = await h.ScenarioAsync(questions, settings);
@@ -186,7 +185,7 @@ public class MoLaiOnTapTests
         if (state == "left") (await h.Db.ClassMembers.SingleAsync(m => m.ClassroomId == s.Room.Id && m.UserId == s.Student)).Status = ClassMemberStatus.Left;
         await h.Db.SaveChangesAsync();
         Assert.False(await h.Attempts.CanSelfReviewAsync(s.Assignment, s.Student));
-        h.Db.ChangeTracker.Clear(); // quyền/nội dung ẩn phải đúng cả trong yêu cầu mới chưa tải Quiz.
+        h.Db.ChangeTracker.Clear();
         var ex = await Assert.ThrowsAsync<BusinessException>(() => h.Attempts.StartSelfReviewAsync(s.Assignment.Id, s.Student));
         Assert.False(PlainLanguageAudit.HasJargon(ex.Message));
         Assert.Empty(await h.Db.Attempts.Where(a => a.Participant.AssignmentId == s.Assignment.Id).ToListAsync());
@@ -453,7 +452,7 @@ public class MoLaiOnTapTests
     {
         using var h = new Harness();
         var s = await Tang4DbTests.Mixed(h, choices: 1, input: false, threshold: threshold);
-        s.Assignment.AllowQuizSelfReview = true; // công tắc tự ôn mặc định tắt (10/11)
+        s.Assignment.AllowQuizSelfReview = true;
         await h.Db.SaveChangesAsync();
         h.Clock.UtcNow = s.Assignment.DueAt!.Value.AddMinutes(1);
         var service = Tang4DbTests.Attempts(h);
@@ -549,7 +548,6 @@ public class MoLaiOnTapTests
         var s = await SelfReviewScenarioAsync(h, 2);
         h.Clock.UtcNow = s.Assignment.DueAt!.Value.AddMinutes(1);
         var self = await h.Attempts.StartSelfReviewAsync(s.Assignment.Id, s.Student);
-        // Bản chụp tự ôn chỉ còn câu sắp hủy; đề hiện tại vẫn còn câu tính điểm khác.
         var removed = self.Questions.Last();
         self.Questions.Remove(removed);
         h.Db.Remove(removed);
@@ -597,7 +595,6 @@ public class MoLaiOnTapPureTests
         var button = html.IndexOf("Bắt đầu làm bài", StringComparison.Ordinal);
         Assert.True(button > 0);
         var form = html[html.LastIndexOf("<form", button, StringComparison.Ordinal)..button];
-        // Razor vẫn in data-confirm="" khi giá trị null; site.js bỏ qua thông điệp rỗng nên chỉ cần không có nội dung.
         Assert.True(confirms == !form.Contains("data-confirm=\"\""), form);
         if (confirms) Assert.Contains("Đồng hồ 45 phút", form);
         Assert.False(PlainLanguageAudit.HasJargon(html));

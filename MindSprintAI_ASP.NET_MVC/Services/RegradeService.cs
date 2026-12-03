@@ -10,7 +10,6 @@ public record RegradeQuestion(int Id, int Number, string Prompt, bool Choice, IR
 
 public class RegradeService(AppDbContext db, TimeProvider clock, ILearnNotifier notifier)
 {
-    // (C3) quyền chấm lại độc lập với quyền sửa bộ học; không dựa vào chế độ màn hình.
     public async Task<Assignment> GetAuthorizedAsync(int assignmentId, string userId)
     {
         var a = await db.Assignments.Include(a => a.Quiz!).ThenInclude(q => q.StudySet)
@@ -72,7 +71,6 @@ public class RegradeService(AppDbContext db, TimeProvider clock, ILearnNotifier 
                 throw new BusinessException("Không thể hủy câu cuối cùng còn tính điểm; tổng điểm phải lớn hơn 0.");
         }
         var now = clock.GetUtcNow().UtcDateTime;
-        // (61) lượt đã hết hạn phải chốt bằng khóa cũ trước khi áp lần chấm lại mới.
         foreach (var at in attempts) AttemptRules.ExpireIfDue(at, at.Participant, now);
         var regrade = new Regrade
         {
@@ -80,7 +78,6 @@ public class RegradeService(AppDbContext db, TimeProvider clock, ILearnNotifier 
             ClientRequestId = input.ClientRequestId, NewCorrectJson = input.Method == RegradeMethod.NewCorrect ? JsonSerializer.Serialize(key) : null
         };
         a.Regrades.Add(regrade);
-        // (49B, B1) lượt cũ giữ Id trong bản chụp; chuyển khóa lựa chọn theo thứ tự gốc, không sửa SnapshotJson.
         foreach (var snap in related.Where(s => s.QuestionId != q.Id))
         {
             var orders = q.Options.Where(o => key.Contains(o.Id)).Select(o => o.OrderIndex).ToHashSet();
@@ -88,7 +85,7 @@ public class RegradeService(AppDbContext db, TimeProvider clock, ILearnNotifier 
                 ById = userId, At = now, ClientRequestId = Guid.NewGuid(), NewCorrectJson = input.Method == RegradeMethod.NewCorrect
                     ? JsonSerializer.Serialize(snap.Options.Where(o => orders.Contains(o.OrderIndex)).Select(o => o.Id).Order()) : null });
         }
-        await db.SaveChangesAsync(); // (19) lấy Id để thứ tự ổn định cả khi hai lần chấm cùng mốc giờ.
+        await db.SaveChangesAsync();
         var notices = new NotificationService(db, clock, notifier);
         var recipients = new HashSet<string>();
         foreach (var at in attempts)
@@ -101,7 +98,6 @@ public class RegradeService(AppDbContext db, TimeProvider clock, ILearnNotifier 
             if ((history.OldFirstScore != at.FirstScore || history.OldPracticeScore != at.PracticeScore || history.OldMaxScore != at.MaxScore)
                 && at.Participant.UserId is { } learner && at.Questions.SingleOrDefault(x => QuestionSnapshot.FromJson(x.SnapshotJson).OrderIndex == q.OrderIndex) is { } changed)
             {
-                // (B1, B4c) dùng số theo lượt; không đính kèm đáp án/giải thích của Kiểm tra.
                 await notices.AddAsync(learner, NotificationType.Regrade, new($"Câu {changed.DisplayOrder + 1} đã được chấm lại: {input.Reason.Trim()}",
                     $"/Learn/Review/{at.Id}", AssignmentId: a.Id, AttemptId: at.Id));
                 recipients.Add(learner);
@@ -114,7 +110,7 @@ public class RegradeService(AppDbContext db, TimeProvider clock, ILearnNotifier 
                 p.CompletionStatus = AttemptRules.AwaitsScores(latest) ? CompletionStatus.SubmittedAwaitingScore : CompletionStatus.Completed;
             await CardCompletion.RefreshAsync(db, p, now);
         }
-        db.Audit?.Add(AuditAction.Regraded, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.Regraded, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await notices.PushAsync(recipients.ToArray());

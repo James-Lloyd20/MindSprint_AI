@@ -39,7 +39,6 @@ else if (Model.Participant.Assignment.Mode == AssignmentMode.Test || Model.MadeA
     var last = aq.Submissions.Where(s => s.IsFinal).OrderByDescending(s => s.SubmittedAt).ThenByDescending(s => s.Id).FirstOrDefault();
     var selected = last == null || !SurveyRules.IsChoice(snap.Type) ? new List<int>() : System.Text.Json.JsonSerializer.Deserialize<ChoiceAnswer>(last.PayloadJson)?.Selected.ToList() ?? [];
     var effective = RegradeRules.Effective(aq, Model.Participant.Assignment.Regrades);
-    // Câu điền chưa có điểm là đang chờ GV chấm tay, không phải trả lời sai.
     var pendingManual = snap.Type is QuestionType.TextInput or QuestionType.NumberInput && last != null && last.Score == null;
     <div class="card mb-2">
         <div class="card-body">

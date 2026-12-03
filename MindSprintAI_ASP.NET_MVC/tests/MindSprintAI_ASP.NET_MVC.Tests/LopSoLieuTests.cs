@@ -83,7 +83,6 @@ public class LopSoLieuTests
         h.Db.Attempts.Add(attempt);
         if (source.Contains("manual") || source is "graded" or "cancelled")
         {
-            // Hai câu chờ chấm vẫn chỉ là một người làm bài cần xem; dùng bản chụp, không dùng loại câu hiện tại.
             foreach (var type in new[] { QuestionType.TextInput, QuestionType.NumberInput })
                 attempt.Questions.Add(new() { QuestionId = s.Quiz.Questions[0].Id,
                     SnapshotJson = new QuestionSnapshot(s.Quiz.Questions[0].Id, 0, type, "Điền đáp án", null, 1, []).ToJson(),
@@ -94,7 +93,6 @@ public class LopSoLieuTests
         await h.Db.SaveChangesAsync();
         var summary = (await h.Classrooms.GetLecturerSummariesAsync(s.Lecturer))[s.Room.Id];
         Assert.Equal(expected, summary.NeedsReview);
-        // Trang nói rõ loại việc, và việc của từng bài giao khớp với tổng của lớp.
         Assert.Equal(expected, summary.Work!.Total);
         Assert.Equal(expected, (await h.Classrooms.GetAssignmentWorkAsync(s.Room.Id))[s.Assignment.Id].Work.Total);
         var text = string.Join(" · ", summary.Work.Describe());
@@ -116,7 +114,6 @@ public class LopSoLieuTests
         await h.Db.SaveChangesAsync();
         var summary = (await h.Classrooms.GetLecturerSummariesAsync(s.Lecturer))[s.Room.Id];
         Assert.Equal(["1 học viên xin vào lớp"], summary.Work!.Describe());
-        // Việc xin vào lớp thuộc lớp, không gắn vào bài giao nào.
         Assert.Equal(0, (await h.Classrooms.GetAssignmentWorkAsync(s.Room.Id))[s.Assignment.Id].Work.Total);
     }
 
@@ -171,7 +168,6 @@ public class LopSoLieuTests
     [Fact]
     public async Task XemTatCaThanhVienChiGiangVienThayEmail()
     {
-        // (D12) giảng viên cần email để phân biệt hai học viên trùng tên; học viên không được thấy email của nhau.
         using var h = new Harness(); var s = await h.ScenarioAsync();
         var lecturerView = await h.Classrooms.MemberNamesAsync(s.Room.Id, s.Lecturer);
         Assert.Contains(lecturerView.Members, m => m.UserId == s.Student && !string.IsNullOrEmpty(m.Email));

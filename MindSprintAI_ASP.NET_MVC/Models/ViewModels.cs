@@ -14,7 +14,6 @@ public class RegisterModel
     [Display(Name = "Tên hiển thị")]
     public string DisplayName { get; set; } = "";
 
-    // Pháp lý C1: hai ô không tick sẵn, đều bắt buộc.
     [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy tick vào ô này để tiếp tục.")]
     public bool AcceptTerms { get; set; }
     [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy tick vào ô này để tiếp tục.")]
@@ -28,7 +27,7 @@ public class AcceptPolicyModel
     [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy tick vào ô này để tiếp tục.")]
     public bool AcceptPrivacy { get; set; }
     public string? ReturnUrl { get; set; }
-    public bool Updated { get; set; } // đã đồng ý phiên bản cũ → đoạn mở đầu "vừa cập nhật"
+    public bool Updated { get; set; }
 }
 
 public class SetPasswordModel
@@ -43,7 +42,6 @@ public class SetPasswordModel
     [Compare(nameof(Password), ErrorMessage = "Hai mật khẩu không khớp.")]
     public string ConfirmPassword { get; set; } = "";
 
-    // Pháp lý C1: chủ email (người mở link trong thư) tự đồng ý; người gõ form Đăng ký có thể không phải chủ email.
     [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy tick vào ô này để tiếp tục.")]
     public bool AcceptTerms { get; set; }
     [Range(typeof(bool), "true", "true", ErrorMessage = "Hãy tick vào ô này để tiếp tục.")]
@@ -220,7 +218,6 @@ public class AssignmentDetailsModel
     public List<RegradeQuestion> RegradeQuestions { get; init; } = [];
 }
 
-// Một câu trên màn hình làm bài. Đáp án đúng chỉ có khi câu đã được trả lời.
 public record PlayQuestion(
     long Id,
     int Number,
@@ -274,7 +271,6 @@ public class LearnerAssignmentModel
     public Dictionary<long, string?> AttemptMastery { get; init; } = [];
     public bool CanSeeSurveyResults { get; init; }
     public bool Ungraded { get; init; }
-    // (42A) người ngoài lớp/khách không thấy link lớp (bấm vào sẽ 403).
     public bool IsClassMember { get; init; }
 }
 
@@ -285,7 +281,6 @@ public record OpenQuestionRequest(long AttemptQuestionId, bool Retry = false, in
 
 public record DraftRequest(long AttemptQuestionId, List<int> Selected, List<string>? Blanks = null, string? Value = null, int? QuestionVersion = null);
 
-// Bài làm theo đề tài liệu (Papers/Create).
 public class PaperInput
 {
     public int ClassroomId { get; set; }

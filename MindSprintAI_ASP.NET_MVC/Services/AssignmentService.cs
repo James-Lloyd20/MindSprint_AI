@@ -46,7 +46,7 @@ public record TestSettings(
 public partial class AssignmentService(AppDbContext db, ClassroomService classrooms, JoinCodeService codes, TimeProvider clock, ILearnNotifier notifier)
 {
     public const int MaxAttemptLimit = 100;
-    public static readonly TimeSpan MinShortenNotice = TimeSpan.FromMinutes(15); // 63 ý 2
+    public static readonly TimeSpan MinShortenNotice = TimeSpan.FromMinutes(15);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -55,7 +55,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         && (a.OpensAt == null || a.OpensAt <= now)
         && ((participant == null || a.Mode == AssignmentMode.Test ? a.DueAt : AttemptRules.DeadlineFor(a, participant)) is not { } due || due > now);
 
-    // Bài đã đóng/hết hạn lúc học viên mới vào lớp thì không giao cho người đó (40C, 67).
     public static bool IsAssignedTo(Assignment a, ClassMember m)
     {
         if (m.Role != ClassRole.Student || m.JoinedAt == null) return false;
@@ -64,8 +63,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         return endedAt == null || m.JoinedAt < endedAt;
     }
 
-    // Người dùng chốt 03/12/2026: báo chuông "bài mới" cho đúng học viên được giao (bài ôn tập lúc giao, bài kiểm tra lúc bắt đầu).
-    // Chỉ thêm vào DbContext (lưu cùng giao dịch của bên gọi); bên gọi đẩy số chưa đọc sau khi commit.
     private async Task<string[]> NotifyNewAsync(Assignment a, string text)
     {
         var members = await db.ClassMembers.Where(m => m.ClassroomId == a.ClassroomId && m.Role == ClassRole.Student && m.Status == ClassMemberStatus.Active).ToListAsync();
@@ -96,9 +93,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
             ?? throw new BusinessException("Không tìm thấy quiz.");
         var set = quiz?.StudySet ?? await db.StudySets.SingleOrDefaultAsync(x => x.Id == s.StudySetId && x.DeletedAt == null)
             ?? throw new BusinessException("Không tìm thấy bộ học.");
-        // (48A, người dùng chốt 2026-11-05) chỉ giao bộ học của chính mình hoặc bộ học lớp này đã dùng; không lộ bộ học riêng của GV khác.
         if (set.OwnerId != userId && !await db.Assignments.AnyAsync(a => a.ClassroomId == classroomId && a.StudySetId == set.Id)) throw new ForbiddenException();
-        // (51C) tuần tự hóa giao mới với thao tác ẩn để không sót bài giao vừa tạo.
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [StudySets] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {set.Id}");
         await db.Entry(set).ReloadAsync();
         if (set.DeletedAt != null || set.ArchivedAt != null || quiz?.ArchivedAt != null)
@@ -139,8 +134,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         await db.SaveChangesAsync();
         await codes.IssueAsync(JoinCodeTarget.Assignment, a.Id);
         await new UserSettingPresetService(db, clock).SaveAssignmentAsync(a, userId);
-        db.Audit?.Add(AuditAction.AssignmentCreated, "Assignment", a.Id, userId, resolveTarget: () => a.Id.ToString()); // (NK3)
-        // Bài ôn tập: báo ngay lúc giao; bài Kiểm tra báo lúc GV bấm Bắt đầu (StartTestAsync).
+        db.Audit?.Add(AuditAction.AssignmentCreated, "Assignment", a.Id, userId, resolveTarget: () => a.Id.ToString());
         var notified = mode == AssignmentMode.Practice ? await NotifyNewAsync(a, "Bài mới: " + (quiz?.Title ?? set.Title)
             + (a.OpensAt > Now ? $", mở lúc {VnTime.Format(a.OpensAt)}" : "") + (a.DueAt != null ? $", hạn {VnTime.Format(a.DueAt)}" : "") + ".") : [];
         await db.SaveChangesAsync();
@@ -170,7 +164,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         if (a.TestStartedAt != null) throw new BusinessException("Bài Kiểm tra đã bắt đầu.");
         a.TestStartedAt = Now;
         a.TestEndsAt = a.TestStartedAt.Value.AddMinutes(a.DurationMinutes!.Value);
-        db.Audit?.Add(AuditAction.TestStarted, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.TestStarted, "Assignment", assignmentId, userId);
         var title = a.PaperTitle ?? await db.Quizzes.Where(q => q.Id == a.QuizId).Select(q => q.Title).SingleOrDefaultAsync() ?? "Bài kiểm tra";
         var notified = await NotifyNewAsync(a, $"Bài kiểm tra đã bắt đầu: {title}. Làm trong {a.DurationMinutes} phút, kết thúc lúc {VnTime.Format(a.TestEndsAt)}.");
         try { await db.SaveChangesAsync(); }
@@ -186,7 +180,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         var a = await GetForLecturerAsync(assignmentId, userId);
         EnsureTest(a);
         await EnsureSessionEndedAsync(a);
-        // Bài làm theo đề: công bố cả lớp một lần nên phải chấm hết trước (người dùng chốt 16/11/2026).
         if (a.Form == AssignmentForm.Document)
         {
             var ungraded = await db.Attempts.CountAsync(x => x.Participant.AssignmentId == assignmentId && x.Status == AttemptStatus.Ended
@@ -199,7 +192,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         foreach (var p in participants)
             if (p.CompletionStatus == CompletionStatus.SubmittedAwaitingScore)
                 p.CompletionStatus = CompletionStatus.Completed;
-        db.Audit?.Add(AuditAction.ScoresPublished, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ScoresPublished, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await notifier.LecturersAsync(assignmentId);
     }
@@ -214,13 +207,11 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         if (!confirmed && await HasUnusedRetakesAsync(assignmentId))
             throw new BusinessException("Còn học viên được duyệt làm lại mà chưa làm. Hãy xác nhận trước khi công bố đáp án.");
         a.AnswersPublishedAt ??= Now;
-        db.Audit?.Add(AuditAction.AnswersPublished, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AnswersPublished, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
 
-    // (mục 10, 54B) chỉ công bố khi mọi lượt của phiên đã kết thúc; người nộp sớm không được thấy đáp án
-    // trong lúc bạn khác còn thi. Lượt làm lại xử lý riêng bằng cảnh báo (54B, 68).
     private async Task EnsureSessionEndedAsync(Assignment a)
     {
         if (a.TestStartedAt == null) throw new BusinessException("Bài Kiểm tra chưa bắt đầu.");
@@ -269,7 +260,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         await using var tx = await db.Database.BeginTransactionAsync();
         var a = await AttemptLock.AssignmentAsync(db, id);
         await GetForLecturerAsync(id, userId);
-        // (E, người dùng chọn B 2026-11-05) Kiểm tra khóa sau lượt đầu để cả lớp cùng luật; Ôn tập đổi được, chỉ áp cho lượt bắt đầu sau đó (bản chụp lượt cũ giữ nguyên).
         if (a.Mode == AssignmentMode.Test && !await CanEditMasteryAsync(id))
             throw new BusinessException("Bài Kiểm tra đã có người bắt đầu lượt nên không đổi được giờ riêng từng câu.");
         db.AssignmentChanges.Add(new AssignmentChange
@@ -278,7 +268,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
             OldValue = a.IgnoreQuestionTimers.ToString(), NewValue = ignoreQuestionTimers.ToString()
         });
         a.IgnoreQuestionTimers = ignoreQuestionTimers;
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -302,7 +292,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
                 NewValue = field == nameof(a.MasteryThreshold) ? settings.MasteryThreshold?.ToString() : field == nameof(a.AnswersPerQuestion) ? settings.AnswersPerQuestion?.ToString() : settings.ScoreRetries.ToString()
             });
         ApplyMastery(a, settings);
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await notifier.LecturersAsync(id);
@@ -340,7 +330,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         var all = await db.Assignments.Include(a => a.Quiz).Include(a => a.Classroom)
             .Where(a => a.ClassroomId != null && classIds.Contains(a.ClassroomId.Value) || done.Contains(a.Id))
             .OrderByDescending(a => a.CreatedAt).ToListAsync();
-        // Lớp đã rời: chỉ còn thấy bài mình đã làm (41A).
         return all.Where(a =>
         {
             var m = memberships.FirstOrDefault(x => x.ClassroomId == a.ClassroomId);
@@ -349,7 +338,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         }).ToList();
     }
 
-    // Gia hạn có hiệu lực ngay, không thêm lượt; rút ngắn phải cách hiện tại ≥ 15 phút (63).
     public async Task ChangeDueAsync(int assignmentId, DateTime? newDue, string? reason, string userId)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -374,14 +362,13 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
                 changed.Add(current);
             }
         }
-        db.Audit?.Add(AuditAction.AssignmentDueChanged, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentDueChanged, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await NotifyDeadlinesAsync(changed);
         await notifier.LecturersAsync(assignmentId);
     }
 
-    // "Đóng ngay" (33A, 66): lượt dở kết thúc như hết hạn, nhãn "Kết thúc do GV đóng bài".
     public async Task<int> RequestCloseAsync(int assignmentId, bool? delayed, string userId)
     {
         if (delayed == true) { await CloseAfter15MinutesAsync(assignmentId, userId); return 0; }
@@ -393,7 +380,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         var count = await CountOpenAttemptsAsync(assignmentId);
         if (count > 0) return count;
         var ended = await CloseCoreAsync(a);
-        db.Audit?.Add(AuditAction.AssignmentClosed, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentClosed, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyClosedAsync(ended);
@@ -408,14 +395,13 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         await GetForLecturerAsync(assignmentId, userId);
         if (a.Status == AssignmentStatus.Closed) return;
         var ended = await CloseCoreAsync(a);
-        db.Audit?.Add(AuditAction.AssignmentClosed, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentClosed, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await NotifyClosedAsync(ended);
         await notifier.LecturersAsync(assignmentId);
     }
 
-    // (66) giữ nguyên khóa bài trong lúc đếm; không có lượt mở thì đóng ngay.
     public async Task CloseAfter15MinutesAsync(int assignmentId, string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -434,7 +420,6 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         var now = Now;
         var due = now + MinShortenNotice;
         var old = a.Mode == AssignmentMode.Test ? a.TestEndsAt : a.DueAt;
-        // (63, 66) chỉ rút hạn, không vô tình gia hạn bài đã có hạn sớm hơn.
         if (old == null || old > due)
         {
             ChangeDeadline(db, a, due, userId, now, "Đóng sau 15 phút (66)");
@@ -448,14 +433,13 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
             if (old == null || old > due) current.DeadlineAt = AttemptRules.DeadlineFor(a, p);
             changed.Add(current);
         }
-        db.Audit?.Add(AuditAction.AssignmentClosed, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentClosed, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyDeadlinesAsync(changed);
         await notifier.LecturersAsync(assignmentId);
     }
 
-    // (60, 63) sửa đề và đổi hạn dùng chung ghi lịch sử, đồng hồ và popup sau commit.
     internal static void ChangeDeadline(AppDbContext db, Assignment a, DateTime? due, string userId, DateTime now, string? reason)
     {
         var old = a.Mode == AssignmentMode.Test ? a.TestEndsAt : a.DueAt;
@@ -498,7 +482,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
         }
         if (CardCompletion.HasCards(a))
         {
-            await db.SaveChangesAsync(); // chốt lượt trước khi ParticipantAsync đọc lại từ DB.
+            await db.SaveChangesAsync();
             var participants = await db.Participants.Include(p => p.Attempts).Where(p => p.AssignmentId == a.Id).OrderBy(p => p.Id).ToListAsync();
             foreach (var p in participants)
             {
@@ -550,7 +534,7 @@ public partial class AssignmentService(AppDbContext db, ClassroomService classro
             AssignmentId = a.Id, ChangedById = userId, ChangedAt = Now, Field = nameof(Assignment.RequiredParts),
             OldValue = old.ToString(), NewValue = parts.ToString()
         });
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", assignmentId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", assignmentId, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await notifier.LecturersAsync(assignmentId);

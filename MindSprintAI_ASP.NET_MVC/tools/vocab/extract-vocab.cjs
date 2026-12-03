@@ -1,6 +1,3 @@
-// Chạy: node tools/vocab/extract-vocab.cjs ../../MindSprint-AI-D-n/frontend Data/Vocab/vocab.json ../../MindSprint-AI-D-n/backend/MindSprint.Api/Data/vocab_seed.json
-// Đọc vocab_data.js + defaultFlashcards trong script.js của nhóm (chỉ đọc) → một tệp JSON gọn.
-// Tham số 3 (không bắt buộc): bộ từ vựng phía backend của nhóm (DataSeeder) — thêm thẻ chưa có (trùng danh mục + câu hỏi thì bỏ).
 const fs = require('fs'), vm = require('vm');
 const [, , dir, out, seed] = process.argv;
 const ctx = {};

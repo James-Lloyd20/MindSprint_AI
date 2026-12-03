@@ -11,11 +11,8 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Rà soát sâu lần 4 (15/11/2026): phần nhóm còn thiếu — model Gemini dự phòng, kiểm kết quả AI (NFR-14), ví dụ minh họa của thẻ,
-// danh mục bộ học, ảnh đại diện tự tải lên, gợi ý điểm yếu.
 public class RaSoatLan4PureTests
 {
-    // Trả 429 cho model đầu tiên, 200 cho model sau; ghi lại thứ tự model đã gọi.
     private sealed class QuotaThenOk : HttpMessageHandler
     {
         public List<string> Models { get; } = [];
@@ -56,10 +53,10 @@ public class RaSoatLan4PureTests
     [Fact]
     public void KetQuaAi_SoDoTuDuyVuotKhuon_BaoLoi()
     {
-        NotebookAiService.CheckOutput(Json(Tree(3, 3)), "mindmap"); // 4 tầng (gốc + 3), 40 nút
-        Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json(Tree(4, 1)), "mindmap"));   // quá 3 cấp
-        Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json(Tree(1, 13)), "mindmap"));  // nút quá 12 con
-        Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json(Tree(2, 11)), "mindmap"));  // 1 + 11 + 121 > 100 nút
+        NotebookAiService.CheckOutput(Json(Tree(3, 3)), "mindmap");
+        Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json(Tree(4, 1)), "mindmap"));
+        Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json(Tree(1, 13)), "mindmap"));
+        Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json(Tree(2, 11)), "mindmap"));
         Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json("{\"title\":\"" + new string('a', 101) + "\"}"), "mindmap"));
         Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json("{\"children\":[]}"), "mindmap"));
         Assert.Throws<BusinessException>(() => NotebookAiService.CheckOutput(Json("{\"text\":\"" + new string('a', 200_001) + "\"}"), "tutor"));
@@ -162,7 +159,6 @@ public class RaSoatLan4DbTests
             var saved = await h.Db.Users.SingleAsync(u => u.Id == user);
             Assert.Equal(AvatarSource.Upload, saved.AvatarSource);
             Assert.Equal(jpeg, (await avatars.ReadAsync(user))!.Value.Bytes);
-            // Đăng nhập Google không thay ảnh tự tải lên.
             var principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
                 [new System.Security.Claims.Claim(AvatarService.GooglePictureClaim, "https://lh3.googleusercontent.com/a/x=s96-c")]));
             Assert.False(AvatarService.CaptureGoogle(saved, "Google", principal, h.Clock.UtcNow));

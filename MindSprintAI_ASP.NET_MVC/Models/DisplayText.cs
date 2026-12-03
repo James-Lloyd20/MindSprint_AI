@@ -2,10 +2,8 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Models;
 
-// Chữ tiếng Việt cho các giá trị enum hiện trên giao diện.
 public static class DisplayText
 {
-    // Thời lượng dễ đọc: "45 giây", "3 phút 5 giây", "46 giờ 12 phút" (thay cho "166348 giây").
     public static string Duration(int seconds)
     {
         if (seconds < 60) return $"{Math.Max(0, seconds)} giây";
@@ -42,7 +40,6 @@ public static class DisplayText
         if (labels.HasFlag(CompletionLabels.Expired)) yield return "Kết thúc do hết hạn";
         if (labels.HasFlag(CompletionLabels.ClosedByLecturer)) yield return "Kết thúc do giảng viên đóng bài";
         if (labels.HasFlag(CompletionLabels.HiddenByAdmin)) yield return "Kết thúc do quản trị viên ẩn nội dung";
-        // (B4b) bị xóa khi đang làm có nhãn riêng, không gộp vào "Đã rời lớp" (67).
         if (labels.HasFlag(CompletionLabels.RemovedFromClass))
             yield return labels.HasFlag(CompletionLabels.LeftClass) ? "Bị dừng do rời lớp" : "Bị dừng do bị xóa khỏi lớp";
         else if (labels.HasFlag(CompletionLabels.LeftClass)) yield return "Đã rời lớp";
@@ -54,7 +51,6 @@ public static class DisplayText
     }
 
     public static string Of(AssignmentMode mode) => mode == AssignmentMode.Test ? "Kiểm tra" : "Ôn tập";
-    // "Quay lại lớp Lớp 10A" lặp chữ: tên đã bắt đầu bằng "lớp" thì không thêm.
     public static string ClassName(string? name) => name?.StartsWith("lớp", StringComparison.CurrentCultureIgnoreCase) == true ? name : "lớp " + name;
 
     public static string Of(AttemptKind kind) => kind switch

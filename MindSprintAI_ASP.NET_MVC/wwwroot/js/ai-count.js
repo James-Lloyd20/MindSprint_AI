@@ -1,5 +1,3 @@
-// Tự gợi ý số thẻ/câu khi dán tài liệu (estimateOptimalCardCount của nhóm): ~380 ký tự một ý; từ khóa định nghĩa/công thức
-// cộng thêm (tối đa 1,8 lần theo độ dài); kẹp 5–100. Người dùng đã tự sửa ô số lượng thì không ghi đè.
 (() => {
     const estimate = text => {
         const clean = text.trim();

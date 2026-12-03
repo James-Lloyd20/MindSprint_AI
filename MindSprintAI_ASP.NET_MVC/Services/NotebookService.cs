@@ -6,9 +6,6 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record NotebookRow(int Id, string Title, int Sources, int Notes, DateTime CreatedAt);
 
-// Sổ tay AI (MindSprint-AI-D-n NotebooksController) — giữ giới hạn nhóm: 20 nguồn/sổ, 200.000 ký tự/nguồn; chỉ chủ sổ xem/sửa.
-// Hỏi đáp dùng cơ chế trả lời có trích dẫn của QuizEdu (GeminiClient.AskAsync + SourceGrounding): chỉ dựa trên nguồn,
-// trích dẫn được kiểm nguyên văn; dùng API key Gemini của chính người dùng. "Tạo bộ học" đi qua trang xem trước nhập Excel.
 public sealed class NotebookService(AppDbContext db, UserApiKeyService keys, GeminiClient gemini,
     AiGenerateService generator, TimeProvider clock)
 {
@@ -58,7 +55,6 @@ public sealed class NotebookService(AppDbContext db, UserApiKeyService keys, Gem
 
     public static readonly string[] ImageTypes = [".png", ".jpg", ".jpeg", ".webp"];
 
-    // Gia sư OCR: ảnh đề/ghi chép → AI chép lại chữ → thành một nguồn để hỏi đáp, ghi chú, tạo thẻ. Ảnh không được lưu lại.
     public async Task AddImageSourceAsync(int id, string? title, IFormFile file, string userId)
     {
         await OwnAsync(id, userId);
@@ -85,7 +81,6 @@ public sealed class NotebookService(AppDbContext db, UserApiKeyService keys, Gem
         if (string.IsNullOrWhiteSpace(content)) throw new BusinessException("Ghi chú trống.");
         if (content.Length > 20_000) throw new BusinessException("Ghi chú tối đa 20.000 ký tự.");
         if (await db.NotebookNotes.CountAsync(n => n.NotebookId == id) >= MaxNotes) throw new BusinessException($"Mỗi sổ tay có tối đa {MaxNotes} ghi chú.");
-        // Giữ thụt dòng của dòng đầu (ghi chú là code, FR-13 nhóm): chỉ bỏ dòng trống ở đầu và khoảng trắng ở cuối.
         db.NotebookNotes.Add(new() { NotebookId = id, Title = Title(title, "Ghi chú"), Content = content.TrimStart('\r', '\n').TrimEnd(), CreatedAt = Now });
         await db.SaveChangesAsync();
     }
@@ -110,12 +105,9 @@ public sealed class NotebookService(AppDbContext db, UserApiKeyService keys, Gem
         return SourceGrounding.Validate(answer, chunks, question);
     }
 
-    // "Tạo bộ học từ sổ tay": AI soạn nháp từ mọi nguồn → trang xem trước; bộ học mang tên sổ tay chỉ được tạo khi bấm Lưu.
     public async Task<ImportPreview> CreateStudySetAsync(int id, int count, bool cards, string userId)
     {
         var notebook = await GetAsync(id, userId);
-        // Người dùng chọn 15/11: chưa tạo gì cho tới khi bấm Lưu ở trang xem trước (ExcelImportService.SaveAsync tạo bộ + quiz
-        // cùng giao dịch) → AI lỗi hay bấm Hủy thì không còn bộ học rỗng.
         return await generator.GenerateAsync(0, Combined(notebook), count, cards, userId, newSetTitle: notebook.Title);
     }
 

@@ -1,4 +1,3 @@
-// Mọi việc chấm điểm ở máy chủ; trình duyệt chỉ gửi lựa chọn và hiện phản hồi được phép.
 (() => {
     const root = document.getElementById('play');
     if (!root) return;
@@ -52,7 +51,6 @@
         section.draftTimer = null;
         enqueueDraft(section, payload(section, []));
     }
-    // Trang đã cũ (StaleFormFilter): bấm lại vô ích, chỉ tải lại trang mới gửi được. Khối riêng vì #question-notice hay bị ghi đè.
     function showReload(text) {
         if (document.getElementById('stale-page')) return;
         const box = document.createElement('div');
@@ -62,7 +60,6 @@
         b.addEventListener('click', () => location.reload());
         box.append(p, b);
         document.getElementById('question-notice').before(box);
-        // Không giật con trỏ khỏi ô đang gõ (tài khoản 2 rà); role="alert" đã đọc thông báo cho trình đọc màn hình.
         if (document.activeElement === document.body) b.focus();
     }
     document.addEventListener('learn:stale', e => showReload(e.detail));
@@ -107,7 +104,6 @@
         const i = sections.indexOf(section);
         document.getElementById('question-notice').textContent = `Câu ${i + 1} đã hết giờ.`;
         if (!test) {
-            // (59) tải phản hồi qua bộ lọc của service, giữ nguyên câu đang xem.
             location.hash = `question-${sections[current].dataset.id}`;
             location.reload();
         } else if (i === current) {
@@ -117,7 +113,6 @@
         }
     }
     function openClock(section, retry = false) {
-        // (59) tuần tự hóa mở câu để phản hồi chậm không làm câu cũ chạy lại.
         const task = openQueue.catch(() => {}).then(async () => {
             const template = document.createElement('template');
             template.innerHTML = await post(root.dataset.openUrl, { attemptQuestionId: Number(section.dataset.id), retry, questionVersion: Number(section.dataset.questionVersion) }, true);
@@ -143,7 +138,6 @@
         return task;
     }
 
-    // Tô màu câu đã trả lời: chọn đúng nền xanh; chọn sai nền đỏ và đáp án đúng nền xanh.
     function showResult(section) {
         section.dataset.retrying = '0';
         const selected = ids(section.dataset.selected);
@@ -171,7 +165,6 @@
         });
         const fb = section.querySelector('.feedback');
         const ok = section.dataset.isCorrect === '1';
-        // Câu điền chữ/số không có dấu ✓ trên lựa chọn: đáp án đúng hiện thành danh sách bên dưới.
         const typed = section.dataset.type === '3' || section.dataset.type === '4';
         fb.textContent = survey(section) ? 'Đã ghi nhận câu trả lời' : ok ? 'Đúng!' : typed ? 'Chưa đúng. Đáp án đúng ở bên dưới.' : 'Chưa đúng. Đáp án đúng có dấu ✓.';
         fb.className = 'feedback mt-3 fw-bold ' + (survey(section) ? 'text-muted' : ok ? 'text-success' : 'text-danger');
@@ -211,7 +204,6 @@
         delete section.dataset.requestId;
         showSelection(section);
         section.querySelector('.retry').classList.add('d-none');
-        // (22B) phản hồi của lần trước vẫn được phép xem khi mở lại câu sai.
         section.querySelector('.feedback').textContent = 'Lần trước chưa đúng. Hãy chọn lại để luyện.';
         section.querySelector('.option')?.focus();
     }
@@ -358,7 +350,7 @@
         section.querySelectorAll('.option').forEach(btn => btn.addEventListener('click', () => {
             if (locked(section)) return;
             if (!test && section.dataset.answered === '1' && section.dataset.retrying !== '1') return;
-            if ([SINGLE, '11'].includes(section.dataset.type)) return submit(section, [Number(btn.dataset.option)]); // chọn là chốt
+            if ([SINGLE, '11'].includes(section.dataset.type)) return submit(section, [Number(btn.dataset.option)]);
             const on = btn.getAttribute('aria-pressed') !== 'true';
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             btn.setAttribute('aria-label', btn.textContent + (on ? ' — Đã chọn' : ''));
@@ -367,7 +359,6 @@
             if (test) {
                 const selected = [...section.querySelectorAll('.option[aria-pressed="true"]')].map(b => Number(b.dataset.option));
                 section.dataset.selected = selected.join(',');
-                // (15b(1)) gửi nháp theo thứ tự thao tác để phản hồi mạng chậm không ghi đè nháp mới.
                 section.draftQueue = (section.draftQueue || Promise.resolve()).then(async () => {
                     try {
                         await post(root.dataset.draftUrl, { attemptQuestionId: Number(section.dataset.id), selected, questionVersion: Number(section.dataset.questionVersion) });
@@ -400,8 +391,6 @@
             const next = order.find(k => sections[k].dataset.answered !== '1' && !locked(sections[k]) && k !== i);
             go(next ?? i + 1);
         });
-        // Thử tải P4 14/11/2026: bấm "đánh dấu" liên tục lúc máy chủ chậm → mỗi lần bấm xếp hàng sau lần trước rồi báo "đang bận".
-        // Lần trước chưa xong thì bỏ qua lần bấm mới (đánh dấu là bật/tắt, gửi chồng còn làm đảo ngược ý người dùng).
         const flagButton = section.querySelector('.flag');
         flagButton.addEventListener('click', async () => {
             if (flagButton.getAttribute('aria-busy') === 'true') return;
@@ -426,17 +415,14 @@
         event.preventDefault();
         sections.forEach(flushDraft);
         await Promise.all(sections.map(s => s.draftQueue));
-        // data-confirm được site.js hỏi ở sự kiện submit; gửi lại bằng submit() để không hỏi hai lần.
         HTMLFormElement.prototype.submit.call(event.target);
     });
 
-    // Đồng hồ chỉ để hiển thị; máy chủ mới là bên chốt lượt khi hết hạn.
     let deadline = root.dataset.deadline ? new Date(root.dataset.deadline) : null;
     root.addEventListener('learn:state', event => {
         deadline = event.detail.deadlineAt ? new Date(event.detail.deadlineAt) : null;
         document.getElementById('countdown').classList.toggle('d-none', !deadline);
         if (event.detail.time != null) document.getElementById('deadline-text').textContent = event.detail.time ? 'Hạn: ' + event.detail.time : 'Không có hạn';
-        // (58B) áp mọi khóa trước khi tìm câu kế tiếp, tránh chuyển tới câu cũng hết giờ.
         const timers = event.detail.questionTimers || [];
         const changed = timers.filter(t => t.locked && sections.some(s => Number(s.dataset.id) === t.id && !locked(s)));
         timers.forEach(t => {
@@ -465,7 +451,6 @@
         const response = await fetch(root.dataset.stateUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (response.ok) root.dispatchEvent(new CustomEvent('learn:state', { detail: await response.json() }));
     }
-    // Không aria-live mỗi giây; chỉ thông báo một lần khi máy chủ xác nhận hết giờ.
     if (sections.some(s => s.dataset.limit)) setInterval(async () => {
         if (root.inert) return;
         const due = sections.some(s => displayClock(s) === 0 && s.questionClock?.running && !locked(s));
@@ -473,7 +458,7 @@
         timerCheck = true;
         try {
             await syncClocks();
-        } catch { /* Mất mạng: giữ số hiển thị, máy chủ kiểm tra khi kết nối lại. */ }
+        } catch { }
         finally { timerCheck = false; }
     }, 1000);
     root.addEventListener('learn:connected', () => {

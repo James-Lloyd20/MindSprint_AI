@@ -20,7 +20,6 @@ public partial class AssignmentService
         foreach (var at in p.Attempts.Where(AttemptRules.IsOpen).OrderBy(x => x.Id).ToList())
         {
             var current = await AttemptLock.LoadAsync(db, at.Id);
-            // (B3) lượt làm lại có khung và thời lượng riêng, không cộng vào khung đó.
             if (current.Kind != AttemptKind.Normal || !AttemptRules.IsOpen(current)) continue;
             var deadline = (a.Mode == AssignmentMode.Test ? a.TestEndsAt : a.DueAt)?.AddMinutes(minutes);
             if (deadline != null && (current.DeadlineAt == null || deadline < current.DeadlineAt)
@@ -34,7 +33,7 @@ public partial class AssignmentService
         foreach (var at in changed) at.DeadlineAt = AttemptRules.DeadlineFor(a, p);
         await Notifications.AddAsync(learnerId, NotificationType.ExtraMinutes,
             new($"Giảng viên đã cộng thêm {minutes} phút cho bạn ở bài {a.Quiz?.Title ?? a.PaperTitle ?? "Thẻ ghi nhớ"}: {why}", $"/Learn/Assignment/{id}", AssignmentId: id));
-        db.Audit?.Add(AuditAction.ExtraTimeGranted, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ExtraTimeGranted, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         await NotifyDeadlinesAsync(changed);
@@ -62,13 +61,12 @@ public partial class AssignmentService
         var extra = (long)maxAttempts - (a.MaxAttempts ?? maxAttempts);
         RecordAdjustment(a, nameof(a.MaxAttempts), a.MaxAttempts, maxAttempts, why, userId);
         a.MaxAttempts = maxAttempts;
-        // Cả học viên chưa mở bài cũng nhận được thông báo tăng lượt.
         var users = await db.ClassMembers.Where(m => m.ClassroomId == a.ClassroomId && m.Role == ClassRole.Student
             && m.Status == ClassMemberStatus.Active).ToListAsync();
         var recipients = users.Where(m => IsAssignedTo(a, m)).Select(m => m.UserId).ToArray();
         if (extra > 0)
             foreach (var learner in recipients) await AddAttemptsNoticeAsync(a, learner, extra);
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         if (extra > 0) await Notifications.PushAsync(recipients);
@@ -94,7 +92,7 @@ public partial class AssignmentService
         p.ExtraAttempts = extraAttempts;
         p.ExtraAttemptsReason = why;
         if (extra > 0) await AddAttemptsNoticeAsync(a, learnerId, extra);
-        db.Audit?.Add(AuditAction.ExtraAttemptsGranted, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.ExtraAttemptsGranted, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         if (extra > 0) await Notifications.PushAsync(learnerId);
@@ -147,7 +145,7 @@ public partial class AssignmentService
         await AttemptLock.AssignmentAsync(db, id);
         await GetForLecturerAsync(id, userId);
         var code = undo ? await codes.UndoAsync(JoinCodeTarget.Assignment, id) : await codes.ReplaceAsync(JoinCodeTarget.Assignment, id);
-        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AssignmentSettingsChanged, "Assignment", id, userId);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return code;

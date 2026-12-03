@@ -1,4 +1,3 @@
-// Trình soạn câu chọn một/chọn nhiều. Máy chủ vẫn kiểm tra lại mọi quy tắc; ở đây chỉ để báo lỗi sớm.
 (() => {
     const form = document.getElementById('question-form');
     if (!form) return;
@@ -9,7 +8,6 @@
 
     const rows = () => [...box.querySelectorAll('.option-row')];
 
-    // Đặt lại chỉ số Options[i] sau khi thêm/bớt dòng để máy chủ nhận đúng danh sách.
     const renumber = () => rows().forEach((row, i) => {
         row.querySelector('.correct').name = `Options[${i}].IsCorrect`;
         const text = row.querySelector('.option-text');
@@ -23,7 +21,6 @@
         row.querySelector('.correct-label').htmlFor = `option-correct-${i}`;
     });
 
-    // Câu chọn một: tick đáp án mới thì tự bỏ tick đáp án cũ (B4c).
     box.addEventListener('change', e => {
         if (!e.target.classList.contains('correct') || type.value !== SINGLE || !e.target.checked) return;
         box.querySelectorAll('.correct').forEach(c => { if (c !== e.target) c.checked = false; });
@@ -67,7 +64,6 @@
                 el.querySelectorAll('input, select, button').forEach(input => input.disabled = !visible);
             });
         }
-        // Có thể đang sửa câu điền rồi đổi về câu chọn đáp án.
         while (rows().length < MIN) {
             const row = document.createElement('div');
             row.className = 'input-group mb-2 option-row';

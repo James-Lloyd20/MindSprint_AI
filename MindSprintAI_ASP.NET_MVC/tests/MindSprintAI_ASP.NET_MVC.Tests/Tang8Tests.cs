@@ -45,7 +45,6 @@ public sealed class Tang8Sink : ILogEventSink
     }
 }
 
-// (NK1, NK2, NK5, NK6) Không mở kết nối database: chỉ middleware, file tạm và Razor.
 public class Tang8PureTests
 {
     internal static string Root
@@ -157,7 +156,6 @@ public class Tang8PureTests
         app.UseMiddleware<RequestExceptionCaptureMiddleware>();
         app.Run(http =>
         {
-            // Simule Authentication: middleware truy cập bên ngoài vẫn phải thấy người dùng cuối cùng.
             http.User = new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, "actor-123")], "test"));
             if (fail) throw new InvalidOperationException("forced failure");
             http.Response.StatusCode = 201; return Task.CompletedTask;
@@ -201,7 +199,6 @@ public class Tang8PureTests
                 Assert.DoesNotContain(needle, File.ReadAllText(file));
         Assert.DoesNotContain(needle, File.ReadAllText(Path.Combine(Root, "Program.cs")));
         Assert.DoesNotContain(typeof(AuditEntry).GetProperties(), p => p.Name.Contains("Ip", StringComparison.OrdinalIgnoreCase));
-        // MindSprint gộp migration Tang8_AuditLog vào KhoiTao: kiểm cấu hình bảng trên model thay vì trên migration lịch sử.
         using var db = new AppDbContext(AppDbContextFactory.BuildOptions(DatabaseFixture.ConnectionString));
         var entity = db.Model.FindEntityType(typeof(AuditEntry))!;
         Assert.Equal("AuditEntries", entity.GetTableName());
@@ -259,7 +256,6 @@ public class Tang8PureTests
             foreach (var needle in new[] { "dotnet test tests/MindSprintAI_ASP.NET_MVC.Tests", "trx", "console.log", "summary.txt", "20", "test_exit_code" })
                 Assert.Contains(needle, name.EndsWith("ps1") ? source.Replace("testExitCode", "test_exit_code") : source);
         }
-        // MindSprint: .gitignore ở gốc repo, trên thư mục project một cấp.
         Assert.Contains("TestResults/", File.ReadAllText(Path.Combine(Root, "..", ".gitignore")));
     }
 
@@ -282,7 +278,6 @@ public class Tang8PureTests
     }
 }
 
-// (NK3–NK5) Mọi ca thực thi SQL đều thuộc collection db.
 [Collection("db")]
 public class Tang8Tests
 {
@@ -524,7 +519,6 @@ public class Tang8Tests
         for (var i = 0; i < 52; i++) h.Db.AuditEntries.Add(new() { At = new DateTime(2026, 11, 7, 17, 0, 0, DateTimeKind.Utc).AddMinutes(i),
             ActorKind = AuditActorKind.User, ActorUserId = actor, Action = AuditAction.StudySetCreated, Result = AuditResult.Success,
             TargetType = "StudySet", TargetId = "999999999", RequestId = "filter-" + admin });
-        // Mỗi dòng nhiễu chỉ khác MỘT bộ lọc, để không vô tình bỏ qua một điều kiện.
         foreach (var field in new[] { "Email", "From", "To", "Action", "Result", "TargetType", "TargetId", "RequestId" })
         {
             var other = new AuditEntry { At = new DateTime(2026, 11, 7, 18, 0, 0, DateTimeKind.Utc), ActorUserId = actor,

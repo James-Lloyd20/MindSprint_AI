@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Gói chẩn đoán MindSprint AI trên server (systemd + nginx + Cloudflare Tunnel + SQL Server Docker) — tương đương
-# scripts/collect-diagnostics.ps1 của repo nhóm (issue #115) cho cách triển khai của project mới.
-#   bash collect-diagnostics.sh              -> ~/mindsprint-diagnostics/<thời-gian>/ + .tar.gz (không cần sudo)
-#   bash collect-diagnostics.sh --self-test  -> thêm bí mật giả (canary), kiểm không lọt vào gói
-#   sudo bash collect-diagnostics.sh         -> thêm trạng thái container SQL Server (docker cần quyền root)
-# Chỉ ĐỌC trạng thái: không khởi động lại, không đổi cấu hình. KHÔNG đọc /etc/mindsprint/*.env; che mật khẩu/khóa/token/email
-# trong mọi tệp; mỗi dòng log tối đa 500 ký tự.
 set -uo pipefail
 DOMAIN=${DOMAIN:-mindsprint.rekal.id.vn}
 SERVICE=${SERVICE:-mindsprint}

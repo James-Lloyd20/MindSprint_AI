@@ -25,7 +25,6 @@ public partial class AssignmentService
         await notifier.LecturersAsync(id);
     }
 
-    // GV bật/tắt "ôn thẻ khi mất mạng" sau khi đã giao (cùng cách ghi lịch sử như ChangeSelfReviewSettingsAsync).
     public async Task ChangeOfflineCardsAsync(int id, bool allow, string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -51,7 +50,6 @@ public partial class AssignmentService
     public async Task ReopenPracticeAsync(int id, DateTime? dueAt, string? reason, string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
-        // Cùng khóa với worker, lấy trước khóa bài để tránh đảo thứ tự khóa.
         await Tang7cLock.AcquireAsync(db, "reminder:create");
         var a = await AttemptLock.AssignmentAsync(db, id);
         await GetForLecturerAsync(id, userId);
@@ -63,8 +61,6 @@ public partial class AssignmentService
         var hidden = await GetHiddenContentReasonAsync(a);
         if (hidden != null) throw new BusinessException(ContentVisibility.LearnerNotice(hidden)!);
 
-        // Đóng bài không thu hồi mã; mã từng cấp không tái sử dụng (unique Code).
-        // Nếu mã đã bị tắt, khôi phục đúng dòng cũ, không sinh mã khác.
         if (await codes.GetActiveAsync(JoinCodeTarget.Assignment, id) == null)
         {
             var old = await db.JoinCodes.Where(c => c.TargetType == JoinCodeTarget.Assignment && c.TargetId == id)
@@ -86,7 +82,7 @@ public partial class AssignmentService
             else if (AttemptRules.ExpireIfDue(current, p, Now)) ended.Add(current);
             else if (AttemptRules.IsOpen(current)) changed.Add(current);
         }
-        await db.SaveChangesAsync(); // các khóa/tải lại phía dưới không làm mất việc chốt lượt cũ.
+        await db.SaveChangesAsync();
         ChangeDeadline(db, a, dueAt, userId, Now, reason?.Trim());
         db.AssignmentChanges.Add(new AssignmentChange { AssignmentId = id, ChangedById = userId, ChangedAt = Now,
             Field = "ReopenPractice", OldValue = a.ClosedAt?.ToString("O"), NewValue = "Open", Reason = reason?.Trim() });
@@ -106,7 +102,6 @@ public partial class AssignmentService
         var members = await db.ClassMembers.Where(m => m.ClassroomId == a.ClassroomId && m.Role == ClassRole.Student
             && m.Status == ClassMemberStatus.Active && !m.User.IsGuest).ToListAsync();
         var users = members.Where(m => IsAssignedTo(a, m)).Select(m => m.UserId).ToArray();
-        // Cùng khóa với worker: hạn mới cần một lần nhắc mới, không thêm cột.
         await db.Reminders.Where(r => r.Kind == ReminderKind.Due && r.TargetId == id).ExecuteDeleteAsync();
         var text = $"Bài \"{a.Quiz?.Title ?? a.PaperTitle ?? "Thẻ ghi nhớ"}\" đã được mở lại để ôn tập. "
             + (dueAt == null ? "Không có hạn." : $"Hạn {VnTime.Format(dueAt)} (giờ Việt Nam).");
@@ -168,7 +163,6 @@ public partial class AttemptService
         await AccountLockState.EnsureAllowedAsync(db, userId, Now);
         if (a.Mode != AssignmentMode.Practice) throw new BusinessException("Chỉ tự ôn lại được bài Ôn tập.");
         await EnsurePracticeAccessAsync(a, userId);
-        // Công tắc chỉ chặn lượt mới; lượt tự ôn đã mở vẫn được tiếp tục.
         var continuing = await db.Attempts.AnyAsync(at => at.Participant.AssignmentId == assignmentId
             && at.Participant.UserId == userId && at.Kind == AttemptKind.SelfReview
             && (at.Status == AttemptStatus.InProgress || at.Status == AttemptStatus.Paused));
@@ -189,7 +183,6 @@ public partial class AttemptService
                 await tx.CommitAsync();
                 return current;
             }
-            // Không thay lượt có cộng giờ riêng còn đang làm bằng lượt không tính điểm.
             if (!AttemptRules.ExpireIfDue(current, p, Now))
                 throw new BusinessException("Hãy hoàn tất lượt đang làm trước khi tự ôn lại.");
             await db.SaveChangesAsync();

@@ -6,7 +6,6 @@ public class Attempt : IVersioned
     public string? LightHash { get; set; }
     public string? FullHash { get; set; }
     public string? NetworkPrefix { get; set; }
-    // (H1, H8) chốt giám sát theo lượt đã đồng ý; đổi setting dùng cho lượt mới.
     public bool MonitorScreen { get; set; }
     public int? AutoSubmitLeaves { get; set; }
     public DateTime? MonitorHeartbeatAt { get; set; }
@@ -19,7 +18,6 @@ public class Attempt : IVersioned
     public string? CriticalReasons { get; set; }
     public bool FailedCriticalQuestion { get; set; }
     public long Id { get; set; }
-    // (61, 66, C2) chặn yêu cầu cũ ghi đè lượt đã chốt hoặc đã hủy.
     public int Version { get; set; }
     public int ParticipantId { get; set; }
     public Participant Participant { get; set; } = null!;
@@ -36,7 +34,6 @@ public class Attempt : IVersioned
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime? EndedAt { get; set; }
 
-    // Giờ máy chủ chốt lượt; tính lại khi GV đổi hạn/cộng giờ.
     public DateTime? DeadlineAt { get; set; }
     public string? ActiveDeviceId { get; set; }
     public DateTime? LastSeenAt { get; set; }
@@ -44,7 +41,6 @@ public class Attempt : IVersioned
 
     private decimal _firstScore;
     public decimal? FirstScoreExact { get; set; }
-    // (65C) cột cũ giữ tương thích; cột thêm giữ số lẻ của điểm chia theo ô.
     public decimal FirstScore { get => FirstScoreExact ?? _firstScore; set { _firstScore = value; FirstScoreExact = value; } }
     public decimal? PracticeScore { get; set; }
     public decimal MaxScore { get; set; }
@@ -59,7 +55,6 @@ public class Attempt : IVersioned
     public List<AttemptQuestion> Questions { get; set; } = [];
 }
 
-// Đề học viên đã gặp trong lượt; bản chụp bắt buộc (31A).
 public class AttemptQuestion
 {
     public long Id { get; set; }
@@ -95,7 +90,6 @@ public class AnswerSubmission
     public long AttemptQuestionId { get; set; }
     public AttemptQuestion AttemptQuestion { get; set; } = null!;
 
-    // Gửi lại cùng câu trả lời không tạo lần trả lời thứ hai (mục 15).
     public Guid ClientRequestId { get; set; }
     public string PayloadJson { get; set; } = "";
     public bool? IsCorrect { get; set; }

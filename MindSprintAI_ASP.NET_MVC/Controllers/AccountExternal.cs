@@ -26,10 +26,9 @@ public partial class AccountController
             var info = await signIn.GetExternalLoginInfoAsync();
             if (info == null)
             {
-                await external.RecordFailedAsync(); // (NK3)
+                await external.RecordFailedAsync();
                 throw new BusinessException("Đăng nhập Google/Microsoft bị hủy hoặc đã hết hạn. Hãy thử lại.");
             }
-            // Callback đăng nhập không được nhận cookie từ luồng nối tài khoản.
             if (info.AuthenticationProperties?.Items.ContainsKey("XsrfId") == true) return BadRequest();
             var result = await external.SignInAsync(info, guests, Url.IsLocalUrl(returnUrl) ? returnUrl : "/");
             if (result.RequiresTwoFactor) return RedirectToAction(nameof(LoginTwoFactor));

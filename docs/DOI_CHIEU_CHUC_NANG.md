@@ -37,7 +37,7 @@ Ký hiệu: ✅ đã có · 🟡 có nhưng thiếu/khác · ❌ chưa có
 ## Kết quả rà lần cuối (15/11)
 Đã đối chiếu lại toàn bộ 9 tab (`data-tab`), 10 hộp thoại (thêm/sửa thẻ, tạo thẻ AI, ôn bộ thẻ, mốc chuỗi, lịch học, công việc, chuông báo, hộp hỏi chung) và 6 nút có id của `index.html` nhóm: **không còn mục ❌**.
 Khác biệt có chủ ý: Điểm yếu tính ngay khi mở trang nên không cần nút "Phân tích lại"; nút thử của nhà phát triển không chuyển.
-Thêm cho buổi demo: dữ liệu mẫu khi bấm "Dùng thử tài khoản demo", `README.md`, `docs/KICH_BAN_DEMO.md`.
+Dữ liệu mẫu khi bấm "Dùng thử tài khoản demo"; hướng dẫn chạy trong `README.md`.
 
 ## Rà lần 3 (15/11, chiều) — đối chiếu từ mã nguồn, không dựa vào bảng cũ
 Nguồn đã đối chiếu: 201 action + 107 view + toàn bộ service/JS của QuizEdu; toàn bộ endpoint backend nhóm (bản chính ASP.NET) và bản FastAPI phụ (`backend/app`, `standalone.html`); mọi hàm trong `script.js`, `notebook.js`, `ui.js`, `auth.js`, `voice.js`, `kanban.js`, `cockpit.js`; yêu cầu FR-01…FR-23 (`docs/requirements`); bảng phân công `YeuCauNhom/Phân Công Nhiệm Vụ`.

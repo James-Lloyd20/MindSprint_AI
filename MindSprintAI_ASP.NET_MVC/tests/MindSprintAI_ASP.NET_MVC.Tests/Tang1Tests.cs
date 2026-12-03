@@ -4,7 +4,6 @@ using MindSprintAI_ASP.NET_MVC.Services;
 
 namespace MindSprintAI_ASP.NET_MVC.Tests;
 
-// Mỗi test ứng với một tiêu chí nghiệm thu trong docs/SPEC_TANG1.md (ghi số mục ở tên).
 [Collection("db")]
 public class StudyLibraryTests
 {
@@ -278,7 +277,7 @@ public class GradebookTests
     [Theory]
     [InlineData(7.335, RoundingMode.TwoDecimals, 7.34)]
     [InlineData(7.334, RoundingMode.TwoDecimals, 7.33)]
-    [InlineData(7.345, RoundingMode.TwoDecimals, 7.35)] // làm tròn lên từ 5, không làm tròn về số chẵn (7,34)
+    [InlineData(7.345, RoundingMode.TwoDecimals, 7.35)]
     [InlineData(7.67, RoundingMode.OneDecimal, 7.7)]
     [InlineData(7.13, RoundingMode.Quarter, 7.25)]
     [InlineData(7.24, RoundingMode.Half, 7.0)]
@@ -302,7 +301,6 @@ public class GradebookTests
         a1.Id = 1; a2.Id = 2;
         var picked = GradebookService.Select([a1, a2, Ended(3, 6)], ScoreSelection.Highest);
         Assert.Equal(new SelectedScore(8, 10), picked);
-        // Cùng tỉ lệ nhưng khác điểm gốc (8/10 và 4/5) thì phải phân biệt được: lấy lượt mới hơn.
         var newer = new Attempt { AttemptNumber = 2, Status = AttemptStatus.Ended, FirstScore = 4, MaxScore = 5 };
         Assert.Equal(new SelectedScore(4, 5), GradebookService.Select([Ended(1, 8), newer], ScoreSelection.Highest));
         Assert.Null(GradebookService.Select([new Attempt { Status = AttemptStatus.InProgress, FirstScore = 9, MaxScore = 10 }], ScoreSelection.Highest));
@@ -338,7 +336,7 @@ public class GradebookTests
         Assert.Equal(CompletionStatus.Completed, minh.Status);
         Assert.Equal(new SelectedScore(1, 2), minh.Score);
         var hoa = rows.Single(r => r.UserId == idle);
-        Assert.Equal(CompletionStatus.NotStarted, hoa.Status); // "Chưa làm" (67)
+        Assert.Equal(CompletionStatus.NotStarted, hoa.Status);
         Assert.Null(hoa.Score);
     }
 }

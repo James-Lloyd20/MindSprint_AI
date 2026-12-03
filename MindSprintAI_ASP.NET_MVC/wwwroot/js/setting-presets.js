@@ -1,4 +1,3 @@
-// JSON nằm trong data-* do Razor mã hóa; không nhúng nội dung người dùng vào chuỗi JavaScript.
 (() => {
     function apply(form, preset) {
         Object.entries(preset).forEach(([name, value]) => {
@@ -9,7 +8,6 @@
         });
     }
     const assignment = document.getElementById('assignment-form');
-    // (H8) để trống là tắt; không gửi ngưỡng khi giám sát đang tắt.
     const monitoring = document.getElementById('MonitorScreen');
     const limit = document.getElementById('AutoSubmitLeaves');
     monitoring?.addEventListener('change', () => { if (!monitoring.checked && limit) limit.value = ''; });

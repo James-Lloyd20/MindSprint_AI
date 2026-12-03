@@ -53,7 +53,7 @@ public class AccountLockService(AppDbContext db, UserManager<ApplicationUser> us
             || !await users.VerifyUserTokenAsync(user, TokenOptions.DefaultProvider, Purpose, token))
             throw new BusinessException("Link không hợp lệ, đã dùng hoặc đã hết hạn.");
         Check(await users.RemoveAuthenticationTokenAsync(user, Provider, Name));
-        db.Audit?.Add(AuditAction.AccountSelfLocked, "User", userId, userId); // (NK3)
+        db.Audit?.Add(AuditAction.AccountSelfLocked, "User", userId, userId);
         var ended = await ApplyAsync(user, AccountLockKind.Protective, null, null, null);
         await tx.CommitAsync();
         await new NotificationService(db, clock, notifier).PushAsync(userId);
@@ -78,12 +78,12 @@ public class AccountLockService(AppDbContext db, UserManager<ApplicationUser> us
         await LockUserAsync(targetId);
         var target = await users.FindByIdAsync(targetId) ?? throw new BusinessException("Không tìm thấy tài khoản.");
         await db.Entry(target).ReloadAsync();
-        db.Audit?.Add(AuditAction.AdminLockedUser, "User", targetId, adminId); // (NK3)
+        db.Audit?.Add(AuditAction.AdminLockedUser, "User", targetId, adminId);
         var ended = await ApplyAsync(target, kind, reason, endsAt, adminId);
         if (report != null)
         {
             report.Status = ReportStatus.Handled; report.HandledById = adminId; report.HandledAt = Now;
-            db.Audit?.Add(AuditAction.ReportHandled, "ContentReport", report.Id, adminId); // (NK3)
+            db.Audit?.Add(AuditAction.ReportHandled, "ContentReport", report.Id, adminId);
             await db.SaveChangesAsync();
         }
         await tx.CommitAsync();
@@ -101,7 +101,6 @@ public class AccountLockService(AppDbContext db, UserManager<ApplicationUser> us
 
     private async Task LockAssignmentsAsync(string userId)
     {
-        // (52, B4b) bài → thành viên → tài khoản → người làm → lượt; Start cũng kiểm khóa sau thành viên.
         var ids = await db.Assignments.Where(a => a.Participants.Any(p => p.UserId == userId)
             || db.ClassMembers.Any(m => m.ClassroomId == a.ClassroomId && m.UserId == userId))
             .OrderBy(a => a.Id).Select(a => a.Id).ToListAsync();
@@ -146,13 +145,12 @@ public class AccountLockService(AppDbContext db, UserManager<ApplicationUser> us
         await using var tx = await db.Database.BeginTransactionAsync();
         await AdminService.EnsureAsync(db, adminId, Now);
         await LockUserAsync(userId);
-        db.Audit?.Add(AuditAction.AdminUnlockedUser, "User", userId, adminId); // (NK3)
+        db.Audit?.Add(AuditAction.AdminUnlockedUser, "User", userId, adminId);
         await EndLocksAsync(userId, adminId, protectiveOnly: false);
         await tx.CommitAsync();
         await new NotificationService(db, clock, notifier).PushAsync(userId);
     }
 
-    // (52) reset mật khẩu chỉ mở bảo vệ; khóa vi phạm giữ nguyên dù đổi mật khẩu thành công.
     public async Task UnlockProtectiveAsync(string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -172,7 +170,6 @@ public class AccountLockService(AppDbContext db, UserManager<ApplicationUser> us
         await db.SaveChangesAsync();
     }
 
-    // (14, 52) ghi một lần khi đăng nhập lại sau khi khóa có thời hạn tự hết hiệu lực.
     public async Task ExpireAsync(string userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -196,8 +193,6 @@ public static class AccountLockState
 {
     public static async Task EnsureAllowedAsync(AppDbContext db, string userId, DateTime now)
     {
-        // Khóa dòng tài khoản bằng câu RIÊNG rồi mới kiểm: trong cùng một câu, phần đọc AccountLocks (RCSI) lấy bản chụp lúc câu
-        // bắt đầu, trước khi chờ được khóa → có thể sót lệnh khóa Admin vừa commit (tài khoản 2 rà 14/11/2026). 2 phép kiểm gộp 1 câu.
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT [Id] FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {userId}");
         if (await db.Users.AnyAsync(u => u.Id == userId && (u.IsGuest && u.LockoutEnd != null
                 || db.AccountLocks.Any(x => x.UserId == userId && x.UnlockedAt == null && x.StartsAt <= now && (x.EndsAt == null || x.EndsAt > now)))))
@@ -211,7 +206,6 @@ public class AccountLockMiddleware(RequestDelegate next)
     {
         if (context.User.Identity?.IsAuthenticated == true)
         {
-            // Kết quả của câu hỏi gộp ở GuestSessionMiddleware (cùng yêu cầu này); thiếu thì tự hỏi (ví dụ thứ tự middleware đổi).
             var check = context.Items.TryGetValue(SessionCheck.Key, out var saved) ? saved as SessionCheck
                 : await SessionCheck.LoadAsync(db, context.User.FindFirstValue(ClaimTypes.NameIdentifier), null, clock.GetUtcNow().UtcDateTime);
             if (check == null || check.Locked

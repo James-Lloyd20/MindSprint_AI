@@ -27,7 +27,6 @@ public class Regrade
     public string Reason { get; set; } = "";
     public string ById { get; set; } = "";
     public DateTime At { get; set; }
-    // (19) gửi lại cùng yêu cầu không ghi hai lần lịch sử.
     public Guid ClientRequestId { get; set; }
 }
 

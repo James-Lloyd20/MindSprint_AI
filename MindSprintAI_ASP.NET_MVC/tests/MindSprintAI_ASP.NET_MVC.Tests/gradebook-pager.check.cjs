@@ -1,5 +1,3 @@
-// Run: node tests/MindSprintAI_ASP.NET_MVC.Tests/gradebook-pager.check.cjs
-// Exercise the shipped script against replaceable DOM nodes, without a browser or dependencies.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');

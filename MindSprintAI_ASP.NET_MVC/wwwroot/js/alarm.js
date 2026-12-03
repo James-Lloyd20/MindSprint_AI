@@ -1,7 +1,3 @@
-// Chuông báo giờ học — chuyển từ MindSprint-AI-D-n (script.js checkScheduleReminders/playSyntheticAlarm).
-// Giữ cách của nhóm: chỉ báo khi người dùng đã bật; 30 giây kiểm một lần; giờ học đang diễn ra (bắt đầu ≤ bây giờ < kết thúc)
-// mà chưa báo thì báo; kiểu báo: chữ (thông báo trình duyệt) / chuông / cả hai / chuông + đọc to; nút "Tắt chuông & Vào học ngay".
-// Khác nhóm: MVC tải lại trang khi chuyển trang, nên giờ học "đã báo hôm nay" lưu theo ngày trong localStorage để không kêu lại.
 (() => {
     const read = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
     const write = (key, value) => { try { localStorage.setItem(key, value); } catch { } };
@@ -15,7 +11,6 @@
     const todayKey = () => { const d = new Date(); return `mindsprint-alarm-done-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
     const done = () => { try { return new Set(JSON.parse(read(todayKey(), '[]'))); } catch { return new Set(); } };
 
-    // Âm báo: hai tiếng bíp 880Hz mỗi giây (như nhóm), tạo bằng Web Audio, không cần file âm thanh.
     let audio = null, ringing = null;
     const beep = () => {
         try {
@@ -33,7 +28,6 @@
         ringing = setInterval(() => { beep(); setTimeout(beep, 150); }, 1000);
     };
     const stop = () => { clearInterval(ringing); ringing = null; try { speechSynthesis.cancel(); } catch { } };
-    // "Giọng nói AI" của nhóm (bên nhóm chọn vào thì không báo gì vì chưa nối code): đọc to giờ học bằng giọng đọc có sẵn của trình duyệt.
     const speak = slot => {
         try {
             const u = new SpeechSynthesisUtterance(`Đến giờ học rồi. ${slot.topic}, từ ${slot.start} đến ${slot.end}.${slot.note ? ' ' + slot.note : ''}`);
@@ -54,7 +48,7 @@
             <div class="alarm-details"><p class="alarm-time"></p><h3 class="alarm-topic"></h3><p class="alarm-note"></p></div>
             <button type="button" class="btn btn-primary btn-lg" data-alarm-stop>Tắt chuông &amp; vào học ngay</button>`;
         dialog.querySelector('[data-alarm-stop]').addEventListener('click', () => { stop(); dialog.close(); location.href = '/Learn'; });
-        dialog.addEventListener('cancel', stop); // phím Esc: tắt chuông, ở lại trang
+        dialog.addEventListener('cancel', stop);
         document.body.append(dialog);
         return dialog;
     };
@@ -79,9 +73,6 @@
         }
     };
 
-    // Học bù (checkMakeupStudyAlert/showMakeupModal của nhóm): giờ học hôm nay đã kết thúc trong lúc không mở MindSprint AI
-    // (tắt máy, khóa màn hình) → mở lại thì hiện "Học bù ngay". Như nhóm: chỉ xét trong cùng ngày, không cần bật chuông.
-    // Khác nhóm (MVC tải lại trang khi chuyển trang): chỉ coi là "đã không mở" khi lần kiểm trước cách đây hơn 2 phút.
     const lastKey = 'mindsprint-alarm-last-check';
     const makeupDialog = slot => {
         let dialog = document.getElementById('makeup-dialog');
@@ -136,7 +127,6 @@
     check();
     setInterval(check, 30000);
 
-    // Nút điều khiển ở trang Lịch học (như thanh đầu trang thời khóa biểu của nhóm).
     const toggle = document.getElementById('alarm-toggle');
     const styleSelect = document.getElementById('alarm-style');
     const status = document.getElementById('alarm-status');
@@ -154,7 +144,7 @@
     }
     toggle?.addEventListener('click', async () => {
         if (settings.enabled) { settings.enabled = false; render(); return; }
-        try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { } // mở khóa âm thanh bằng chính cú bấm này
+        try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { }
         const wantsText = settings.style === 'text' || settings.style === 'both';
         if (wantsText && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
         if (wantsText && 'Notification' in window && Notification.permission === 'denied' && status)

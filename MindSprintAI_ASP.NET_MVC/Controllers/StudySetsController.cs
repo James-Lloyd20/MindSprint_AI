@@ -41,7 +41,6 @@ public class StudySetsController(StudyLibraryService library, StudySetCloneServi
         Success("Đã nhân bản bộ học. Hãy kiểm tra và đánh dấu Sẵn sàng giao cho từng quiz.");
         return RedirectToAction(nameof(Index));
     }
-    // Ô tìm ở đầu trang ("Tìm trang hoặc bộ thẻ" của nhóm): tên bộ học của chính mình + chủ đề từ vựng hệ thống, chỉ tên và đường dẫn.
     [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> SearchItems([FromServices] VocabCatalog vocab) => Json(
         (await library.ListOwnedAsync(UserId)).Select(x => new { name = "Bộ học: " + x.Title, url = Url.Action("Details", new { id = x.Id }) })
@@ -50,7 +49,7 @@ public class StudySetsController(StudyLibraryService library, StudySetCloneServi
     public async Task<IActionResult> Index([FromServices] UnhideRequestService requests)
     {
         ViewData["Counts"] = await library.GetOwnedCountsAsync(UserId);
-        var counts = await library.SrsDueCountsAsync(UserId); // (D5b)
+        var counts = await library.SrsDueCountsAsync(UserId);
         ViewData["SrsDueCounts"] = counts.Sets;
         ViewData["SrsDueTotal"] = counts.Total;
         ViewData["PendingUnhideSetIds"] = await requests.PendingOwnedSetIdsAsync(UserId);
@@ -64,7 +63,6 @@ public class StudySetsController(StudyLibraryService library, StudySetCloneServi
         ViewData["Counts"] = (await library.GetOwnedCountsAsync(UserId)).GetValueOrDefault(id);
         ViewData["SrsDue"] = (await library.SrsDueCountsAsync(UserId)).Sets.GetValueOrDefault(id);
         ViewData["SourceLength"] = await library.SourceLengthAsync(id);
-        // Ghi rõ tên view: RequestUnhide gọi lại hàm này để hiện lại form khi bị từ chối.
         return View(nameof(Details), set);
     }
 
@@ -109,7 +107,6 @@ public class StudySetsController(StudyLibraryService library, StudySetCloneServi
         return RedirectToAction(nameof(Quiz), new { id = quiz.Id });
     }
 
-    // Trình soạn quiz; editId = câu đang sửa (không có thì form là "thêm câu mới").
     public async Task<IActionResult> Quiz(int id, int? editId, QuestionType type = QuestionType.SingleChoice)
     {
         var quiz = await library.GetOwnedQuizAsync(id, UserId);
@@ -130,7 +127,6 @@ public class StudySetsController(StudyLibraryService library, StudySetCloneServi
     [HttpPost]
     public Task<IActionResult> SaveQuestion(QuestionForm form) => KeepFormOnErrorAsync(async () =>
     {
-        // Tên ô trong ModelState là tên kỹ thuật (tiếng Anh) nên không đưa ra cho GV (G0).
         if (!ModelState.IsValid) throw new BusinessException("Có ô nhập chưa đúng định dạng (ví dụ ô điểm hoặc ô số có chữ). Hãy kiểm tra lại rồi lưu.");
         if (form.Type is QuestionType.TextInput or QuestionType.NumberInput)
             await library.SaveInputQuestionAsync(form.QuizId, form.QuestionId, form.Version, form.ToInputQuestion(), UserId, form.EditKind, form.ExtraSessionMinutes);
@@ -139,7 +135,6 @@ public class StudySetsController(StudyLibraryService library, StudySetCloneServi
         return RedirectToAction(nameof(Quiz), new { id = form.QuizId });
     }, async () =>
     {
-        // Hiện lại trình soạn với đúng câu vừa gõ thay vì chuyển trang (mất chữ).
         var quiz = await library.GetOwnedQuizAsync(form.QuizId, UserId);
         var settings = new Dictionary<int, QuestionPreset>();
         foreach (var t in Enum.GetValues<QuestionType>()) settings[(int)t] = await presets.QuestionAsync(t, UserId);

@@ -16,7 +16,7 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
     private const string Unconfirmed = "Email chưa được xác minh. Hãy dùng Gửi lại email xác minh.";
     private static readonly object CacheGate = new();
     private static readonly ApplicationUser UnknownUser = new();
-    public Task RecordFailedAsync() => audit?.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed) ?? Task.CompletedTask; // (NK3)
+    public Task RecordFailedAsync() => audit?.WriteSeparateAsync(AuditAction.LoginFailed, "User", "", result: AuditResult.Failed) ?? Task.CompletedTask;
     private static readonly string UnknownHash = new PasswordHasher<ApplicationUser>().HashPassword(UnknownUser, "Unknown-email-placeholder!73");
     private sealed class UnknownFailures
     {
@@ -31,7 +31,7 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
         if (!outcome.Succeeded && !outcome.RequiresTwoFactor && audit != null)
         {
             var user = await users.FindByEmailAsync(email.Trim());
-            await audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", user?.Id ?? "", user?.Id, AuditResult.Failed); // (NK3)
+            await audit.WriteSeparateAsync(AuditAction.LoginFailed, "User", user?.Id ?? "", user?.Id, AuditResult.Failed);
         }
         return outcome;
     }
@@ -41,7 +41,6 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
     {
         var normalized = users.NormalizeEmail(email.Trim());
         var user = await users.FindByEmailAsync(email.Trim());
-        // shortcut: in-memory for unknown emails, one server
         UnknownFailures unknown;
         lock (CacheGate)
             unknown = cache.GetOrCreate("login:" + normalized, entry =>
@@ -62,7 +61,6 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
             if (!verified.Verified) return new(false, true, verified.Error);
         }
         if (identityLocked || user == null && unknown.LockedUntil > now) return new(false, challenge, Invalid);
-        // (55) email lạ cũng tốn một lần băm mật khẩu, tránh lộ tài khoản qua thời gian phản hồi.
         if (user == null) users.PasswordHasher.VerifyHashedPassword(UnknownUser, UnknownHash, password);
         if (user == null || !await users.CheckPasswordAsync(user, password))
         {
@@ -80,13 +78,10 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
             }
             return new(false, challenge, Invalid);
         }
-        // (52) chỉ người biết đúng mật khẩu mới thấy lý do khóa/xác minh email.
         var active = await locks.ActiveAsync(user.Id);
         if (active != null) return new(false, challenge, AccountLockService.MessageForUser(active));
         if (!user.EmailConfirmed) return new(false, challenge, Unconfirmed);
-        // Không reset bộ đếm ở bước mật khẩu: sai mã 2FA phải cộng dồn với sai mật khẩu.
         var needsCode = await TwoFactorService.NeedsSecondStepAsync(users, user);
-        // Không có "nhớ máy" (người dùng chốt 2026-11-06): máy dính mã độc thì cookie nhớ máy cho kẻ gian bỏ qua lớp 2.
         if (needsCode)
         {
             await TwoFactorService.BeginAsync(signIn, user, remember, returnUrl, clock.GetUtcNow());
@@ -96,13 +91,12 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
         return await CompleteAsync(user, remember, guests, expectedSecurityStamp: user.SecurityStamp);
     }
 
-    // Hook 6c: mọi cách đăng nhập hoàn tất tại đây, gồm kiểm khóa 5b và gộp khách 47.
     public async Task<LoginOutcome> CompleteAsync(ApplicationUser user, bool remember, GuestService? guests = null,
         string? expectedSecurityStamp = null, string? verifiedMethod = null)
     {
         var outcome = await CompleteCoreAsync(user, remember, guests, expectedSecurityStamp, verifiedMethod);
         if (audit != null) await audit.WriteSeparateAsync(outcome.Succeeded ? AuditAction.LoginSucceeded : AuditAction.LoginFailed,
-            "User", user.Id, user.Id, outcome.Succeeded ? AuditResult.Success : AuditResult.Failed); // (NK3) mọi cách đăng nhập.
+            "User", user.Id, user.Id, outcome.Succeeded ? AuditResult.Success : AuditResult.Failed);
         return outcome;
     }
 
@@ -134,7 +128,6 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
         var claims = new List<Claim> { new(TwoFactorService.SignInTimeClaim,
             clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)) };
         if (verifiedMethod != null) claims.Add(new("amr", "mfa"));
-        // (T5, T7) hook chung sau mọi kiểm tra đăng nhập, trước khi cấp cookie cuối cùng.
         if (devices != null)
         {
             var deviceId = await devices.SeenAsync(user, signIn.Context);
@@ -142,7 +135,7 @@ public class LoginService(UserManager<ApplicationUser> users, SignInManager<Appl
             claims.Add(new(DeviceSession.Claim, deviceId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
         await signIn.SignInWithClaimsAsync(user, remember, claims);
-        await signIn.ForgetTwoFactorClientAsync(); // xóa cookie nhớ máy còn sót từ bản trước
+        await signIn.ForgetTwoFactorClientAsync();
         if (merged) signIn.Context.Response.Cookies.Delete(GuestService.CookieName);
         cache.Remove("login:" + users.NormalizeEmail(user.Email!));
         return new(true, false, MergedGuest: merged);

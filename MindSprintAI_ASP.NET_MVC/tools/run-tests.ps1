@@ -1,4 +1,3 @@
-﻿# (NK6) Từ repo hoặc thư mục bất kỳ: .\tools\run-tests.ps1 [--filter ...]
 [CmdletBinding()]
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$TestArguments)
 $ErrorActionPreference = 'Continue'
@@ -28,7 +27,6 @@ try {
         $summary += @($trx.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed' | ForEach-Object testName)
     } else { $summary += 'No trx produced: see console.log (build/runner failure).' }
     $summary | Set-Content -LiteralPath (Join-Path $runDirectory 'summary.txt') -Encoding UTF8
-    # (NK6) Chỉ xóa thư mục kết quả đúng mẫu trong TestResults; không đi qua junction/symlink.
     Get-ChildItem -LiteralPath $resultsRoot -Directory | Where-Object {
         $_.Name -match '^\d{8}-\d{6}$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
     } | Sort-Object Name -Descending | Select-Object -Skip 20 | ForEach-Object {

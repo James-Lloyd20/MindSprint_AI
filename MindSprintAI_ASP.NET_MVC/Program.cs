@@ -10,17 +10,13 @@ using Microsoft.AspNetCore.DataProtection;
 using Serilog;
 using Microsoft.AspNetCore.HttpOverrides;
 
-// Lỗi của chính Serilog (vd không mở được file nhật ký) mặc định bị nuốt im lặng; in ra stderr để thấy trong journalctl.
 Serilog.Debugging.SelfLog.Enable(Console.Error);
-// (NK1) Bắt lỗi cả trước khi host hoàn tất; cấu hình host thay bootstrap sau Build.
 Log.Logger = SystemLogging.Configure(new LoggerConfiguration(),
     new ConfigurationBuilder().AddJsonFile("appsettings.json", optional: true).AddEnvironmentVariables().Build(),
     Directory.GetCurrentDirectory()).CreateBootstrapLogger();
 try
 {
 
-// Ô số HTML luôn gửi dấu chấm ("1.5"); máy đặt vùng Việt Nam sẽ đọc sai thành 15 nếu dùng văn hóa máy.
-// Chữ hiển thị tiếng Việt (dấu phẩy) định dạng riêng ở ScoreFormatter.
 System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
 
@@ -28,9 +24,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, services, log) =>
     SystemLogging.Configure(log, context.Configuration, context.HostingEnvironment.ContentRootPath));
 
-// Bảo mật mục 1 (người dùng duyệt 2026-11-06), xem docs/BAO_MAT_TRIEN_KHAI.md:
-// - Tên ứng dụng cố định: đổi thư mục triển khai vẫn giải mã được key/cookie (mặc định gắn theo đường dẫn).
-// - Mã hóa chính các file khóa: có chứng chỉ thì dùng chứng chỉ (server Linux), không thì DPAPI trên Windows.
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("MindSprintAI")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "dataprotection-keys")));
@@ -42,7 +35,6 @@ if (!string.IsNullOrWhiteSpace(keyCertificate))
 else if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi();
 else keyRingProtected = false;
 
-// Add services to the container.
 builder.Services.AddSingleton<SlowSqlInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((sp, o) =>
     o.UseSqlServer(AppDbContextFactory.AuditConnectionString(builder.Configuration.GetConnectionString("Default")))
@@ -56,10 +48,10 @@ builder.Services.AddHostedService<LogRetentionWorker>();
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(o =>
     {
         o.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
-        o.SignIn.RequireConfirmedEmail = true;          // 55
+        o.SignIn.RequireConfirmedEmail = true;
         o.User.RequireUniqueEmail = true;
-        o.Password.RequiredLength = 8;                  // bảo mật mục 3 (2026-11-06): mật khẩu cũ ngắn hơn vẫn đăng nhập được, chỉ áp khi đặt mới
-        o.Lockout.MaxFailedAccessAttempts = 10;         // 55: sai 10 lần khóa 15 phút
+        o.Password.RequiredLength = 8;
+        o.Lockout.MaxFailedAccessAttempts = 10;
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddEntityFrameworkStores<AppDbContext>()
@@ -71,7 +63,7 @@ builder.Services.Configure<IdentityPasskeyOptions>(o =>
 {
     o.ServerDomain = string.IsNullOrWhiteSpace(builder.Configuration["Passkeys:ServerDomain"]) ? null : builder.Configuration["Passkeys:ServerDomain"];
     o.UserVerificationRequirement = "required";
-    o.ResidentKeyRequirement = "required"; // Đăng nhập không cần nhập email.
+    o.ResidentKeyRequirement = "required";
 });
 builder.Services.AddAuthentication().AddCookie(TwoFactorService.PasskeyPendingScheme, o =>
 {
@@ -80,16 +72,13 @@ builder.Services.AddAuthentication().AddCookie(TwoFactorService.PasskeyPendingSc
     o.ExpireTimeSpan = TimeSpan.FromMinutes(5); o.SlidingExpiration = false;
 });
 
-// Đổi mật khẩu/đặt lại → thiết bị khác bị đăng xuất trong vòng 1 phút (55).
-builder.Services.AddDeviceSessions(); // (T7, T10) kiểm phiên cùng nhịp stamp và giữ claim khi refresh.
+builder.Services.AddDeviceSessions();
 builder.Services.AddAuthentication().AddQuizExternalProviders(builder.Configuration);
 builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, o =>
 {
     o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
     o.SlidingExpiration = false;
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    // Lax, không Strict: 6c đăng nhập Google/Microsoft quay về qua chuyển hướng từ trang khác; Strict thì trình duyệt
-    // không gửi cookie này ở bước 2 → luôn "hết hạn". Lax vẫn chặn POST từ trang khác.
     o.Cookie.SameSite = SameSiteMode.Lax;
 });
 builder.Services.ConfigureApplicationCookie(o =>
@@ -98,7 +87,6 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.LoginPath = "/Account/Login";
     o.AccessDeniedPath = "/Account/Login";
     o.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
-    // REST API: chưa đăng nhập trả 401 thay vì chuyển sang trang đăng nhập.
     o.Events.OnRedirectToLogin = context =>
     {
         if (context.Request.Path.StartsWithSegments("/api")) context.Response.StatusCode = 401;
@@ -106,7 +94,6 @@ builder.Services.ConfigureApplicationCookie(o =>
         return Task.CompletedTask;
     };
 });
-// Yêu cầu fetch (trả lời câu hỏi) gửi token chống giả mạo qua header này.
 builder.Services.AddAntiforgery(o =>
 {
     o.HeaderName = "RequestVerificationToken";
@@ -128,12 +115,11 @@ builder.Services.AddSingleton<ILearnNotifier, SignalRLearnNotifier>();
 builder.Services.AddScoped<LearnConnectionService>();
 builder.Services.AddHostedService<LearnStartupService>();
 builder.Services.AddHostedService<JoinCodeCleanupService>();
-builder.Services.AddEmail(builder.Configuration, builder.Environment); // có Smtp:* thì gửi thật (7a), không thì ghi file
+builder.Services.AddEmail(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<AccountEmailService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<TurnstileService>(http => http.Timeout = TimeSpan.FromSeconds(10));
-// Không chạy bất kỳ HttpClient logger nào với key cá nhân, kể cả khi bật Trace toàn ứng dụng.
 builder.Services.AddGeminiClient();
 builder.Services.AddScoped<UserApiKeyService>();
 builder.Services.AddScoped<SourceTextService>();
@@ -143,7 +129,7 @@ builder.Services.AddScoped<TwoFactorService>();
 builder.Services.AddScoped<PasskeyService>();
 builder.Services.AddScoped<ExternalLoginService>();
 builder.Services.AddScoped<ProfileService>();
-MindSprintAI_ASP.NET_MVC.Controllers.Api.OpenApiSetup.AddMindSprintOpenApi(builder.Services); // tài liệu REST API v1
+MindSprintAI_ASP.NET_MVC.Controllers.Api.OpenApiSetup.AddMindSprintOpenApi(builder.Services);
 builder.Services.AddScoped<MindSprintAI_ASP.NET_MVC.Controllers.Api.UserManagerAccessor>();
 builder.Services.AddScoped<AvatarService>();
 builder.Services.AddScoped<JoinCodeGuardService>();
@@ -176,7 +162,6 @@ builder.Services.AddScoped<OverviewService>();
 builder.Services.AddScoped<AiGenerateService>();
 builder.Services.AddScoped<NotebookService>();
 builder.Services.AddScoped<NotebookAiService>();
-// Đọc nguồn Sổ tay từ đường link: chỉ địa chỉ công khai, không tự chuyển hướng (NotebookUrlReader kiểm từng bước).
 builder.Services.AddHttpClient(NotebookUrlReader.ClientName, http => http.Timeout = TimeSpan.FromSeconds(20)).ConfigurePrimaryHttpMessageHandler(NotebookUrlReader.CreateHandler);
 builder.Services.AddScoped<TrashService>();
 builder.Services.AddScoped<TrashPurgeService>();
@@ -219,8 +204,7 @@ builder.Services.AddControllersWithViews(o =>
 
 var app = builder.Build();
 app.Logger.LogInformation("Host starting {Environment} {Version}", app.Environment.EnvironmentName,
-    typeof(Brand).Assembly.GetName().Version?.ToString()); // (NK1)
-// (NK1) Chỉ boolean; không ghi địa chỉ, đường dẫn khóa hay nội dung cấu hình.
+    typeof(Brand).Assembly.GetName().Version?.ToString());
 app.Logger.LogInformation("Features SMTP={Smtp} Google={Google} Microsoft={Microsoft} GeoIP={GeoIp} Turnstile={Turnstile} DataProtection={DataProtection}",
     app.Configuration.GetSection("Smtp").Get<SmtpSettings>()?.Configured ?? false,
     !string.IsNullOrWhiteSpace(app.Configuration["Authentication:Google:ClientId"]) && !string.IsNullOrWhiteSpace(app.Configuration["Authentication:Google:ClientSecret"]),
@@ -229,7 +213,6 @@ app.Logger.LogInformation("Features SMTP={Smtp} Google={Google} Microsoft={Micro
     !string.IsNullOrWhiteSpace(app.Configuration["Turnstile:SecretKey"]) && !string.IsNullOrWhiteSpace(app.Configuration["Turnstile:SiteKey"]),
     Directory.Exists(Path.Combine(app.Environment.ContentRootPath, "App_Data", "dataprotection-keys")));
 
-// Bảo mật mục 1–2: báo ngay lúc khởi động nếu chạy thật mà cấu hình còn yếu (không in giá trị bí mật).
 DeploymentSecurity.Validate(app.Configuration, app.Environment.IsDevelopment(), app.Logger);
 if (!app.Environment.IsDevelopment())
 {
@@ -240,14 +223,12 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
-// Như ApplicationBuilderExtensions của nhóm: trình duyệt không đoán kiểu tệp, không gửi đường dẫn đầy đủ sang trang khác.
 app.Use((ctx, next) =>
 {
     ctx.Response.Headers.XContentTypeOptions = "nosniff";
     ctx.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     return next();
 });
-// (NK1) Ngoài ExceptionHandler: thấy mã trả về cuối và user sau Authentication.
 app.UseSerilogRequestLogging(o =>
 {
     o.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
@@ -255,17 +236,13 @@ app.UseSerilogRequestLogging(o =>
     o.GetLevel = (_, _, _) => Serilog.Events.LogEventLevel.Information;
 });
 app.UseMiddleware<AuditScopeMiddleware>();
-// (NK1) Viết trang lỗi trực tiếp, không cần cơ sở dữ liệu (xem Services/ErrorPage.cs).
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ErrorPage.WriteAsync, SuppressDiagnosticsCallback = _ => true });
 app.UseMiddleware<RequestExceptionCaptureMiddleware>();
-// 404/403 rỗng khi mở trang -> trang "Không tìm thấy trang" / "Không có quyền" (ErrorPage.WantsStatusPage); tệp tĩnh, fetch/JSON giữ mã trơn.
 app.MapOpenApi("/api/v1/openapi.json");
 app.UseStatusCodePages(status => ErrorPage.WantsStatusPage(status.HttpContext)
     ? ErrorPage.WriteStatusPageAsync(status.HttpContext) : Task.CompletedTask);
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
@@ -282,7 +259,6 @@ app.UseRateLimiter();
 
 app.MapStaticAssets();
 app.MapHub<LearnHub>("/hubs/learn");
-// NFR-08 của nhóm: /healthz = app còn sống; /readyz = nối được database (503 nếu không, không lộ cấu hình).
 app.MapGet("/healthz", () => Results.Text("ok"));
 app.MapGet("/readyz", async (AppDbContext db, CancellationToken ct) =>
 {
@@ -295,11 +271,6 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-
-// Dữ liệu mẫu lớp học từ dòng lệnh (giống 2 nút ở trang Quản trị), chạy xong thì thoát, không mở web:
-//   dotnet MindSprintAI_ASP.NET_MVC.dll --seed-class-demo <email giảng viên>     (tạo)
-//   dotnet MindSprintAI_ASP.NET_MVC.dll --remove-class-demo <email quản trị viên> (xóa đúng phần dữ liệu mẫu)
-// Dùng ở máy dev (trang Quản trị đòi bật 2FA) hoặc khi không vào được trang Quản trị.
 if (args is [("--seed-class-demo" or "--remove-class-demo") and var demoCommand, var demoEmail])
 {
     using var scope = app.Services.CreateScope();

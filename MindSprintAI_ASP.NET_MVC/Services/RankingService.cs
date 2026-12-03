@@ -6,15 +6,8 @@ namespace MindSprintAI_ASP.NET_MVC.Services;
 
 public record RankRow(int Rank, string Key, string Name, decimal Percent, TimeSpan? Time, bool Me, int? Done = null, int? Total = null);
 
-// Rows: GV thấy đủ; học viên thấy top 10 (Mine = hạng của chính mình nếu ngoài top 10). Hidden: lý do học viên chưa xem được.
 public record Leaderboard(List<RankRow> Rows, RankRow? Mine, int Count, string? Hidden);
 
-// Xếp hạng (người dùng chốt 17/11/2026, kiểu Quizizz; 18/11: mỗi người một hạng, không đồng hạng):
-// - Từng bài: điểm (đúng điểm bảng điểm đang tính) cao trước → làm nhanh hơn → nộp sớm hơn. Ôn tập: học viên thấy ngay;
-//   Kiểm tra / bài theo đề: chỉ sau khi GV công bố điểm. Bài chỉ có thẻ ghi nhớ không có điểm nên không xếp.
-// - Cả lớp: trung bình % các bài đã giao cho học viên đó và đã hiện điểm; bài chưa làm tính 0. Bằng nhau thì xét
-//   làm được nhiều bài hơn → tổng thời gian làm ít hơn → nộp bài cuối sớm hơn; cuối cùng theo tên để thứ tự luôn cố định.
-// - Học viên thấy top 10 + hạng của mình; GV luôn thấy cả bảng và tắt được bảng của học viên theo từng lớp.
 public sealed class RankingService(AppDbContext db, ClassroomService classrooms)
 {
     public const int TopForLearners = 10;
@@ -83,7 +76,6 @@ public sealed class RankingService(AppDbContext db, ClassroomService classrooms)
         : a.Classroom is { LeaderboardEnabled: false } ? "Giảng viên đã tắt bảng xếp hạng của lớp này."
         : !VisibleToLearners(a) ? "Bảng xếp hạng hiện sau khi giảng viên công bố điểm." : null;
 
-    // % điểm theo đúng lựa chọn của bảng điểm; thời gian = trung bình thời gian làm của các lượt được tính.
     internal static (decimal Percent, TimeSpan? Time, DateTime SubmittedAt)? Score(Participant p, Assignment a)
     {
         var s = GradebookService.SelectForAssignment(p.Attempts, a);
@@ -96,7 +88,6 @@ public sealed class RankingService(AppDbContext db, ClassroomService classrooms)
             counted.Where(x => x.EndedAt != null).Select(x => x.EndedAt!.Value).DefaultIfEmpty(DateTime.MaxValue).Max());
     }
 
-    // Mỗi người một hạng: hạng = vị trí sau khi xếp (1, 2, 3…).
     private static List<RankRow> Order(List<(string Key, string Name, decimal Percent, TimeSpan? Time, DateTime SubmittedAt, bool Me)> rows) =>
         rows.OrderByDescending(r => r.Percent).ThenBy(r => r.Time ?? TimeSpan.MaxValue).ThenBy(r => r.SubmittedAt)
             .ThenBy(r => r.Name, StringComparer.CurrentCulture).ThenBy(r => r.Key, StringComparer.Ordinal)

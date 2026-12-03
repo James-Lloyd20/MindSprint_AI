@@ -4,14 +4,11 @@
     var participations = (List<Participant>)ViewData["Participations"]!;
     var classes = (List<ClassMember>)ViewData["Classes"]!;
     CompletionStatus StatusOf(Assignment a) => participations.FirstOrDefault(x => x.AssignmentId == a.Id)?.CompletionStatus ?? CompletionStatus.NotStarted;
-    // Chỉ sắp xếp để trình bày: kiểm tra đang mở → còn hạn (gần nhất trước) → không hạn → đã quá hạn.
     DateTime? DeadlineOf(Assignment a) => a.Mode == AssignmentMode.Test ? a.TestEndsAt : a.DueAt;
     var now = DateTime.UtcNow;
     int Rank(Assignment a) => DeadlineOf(a) is not { } d ? 2 : d <= now ? 3 : a.Mode == AssignmentMode.Test ? 0 : 1;
     var open = Model.Where(a => StatusOf(a) != CompletionStatus.Completed)
         .OrderBy(Rank).ThenBy(a => DeadlineOf(a) ?? DateTime.MaxValue).ToList();
-    // Chỉ bài còn làm được mới vào "Cần làm" và ô nổi bật; bài đã nộp chờ điểm và bài quá hạn tách nhóm riêng
-    // để không mời học viên bấm "Bắt đầu làm" vào bài đã hết giờ.
     var waiting = open.Where(a => StatusOf(a) == CompletionStatus.SubmittedAwaitingScore).ToList();
     var overdue = open.Where(a => !waiting.Contains(a) && Rank(a) == 3).ToList();
     var todo = open.Where(a => !waiting.Contains(a) && !overdue.Contains(a)).ToList();

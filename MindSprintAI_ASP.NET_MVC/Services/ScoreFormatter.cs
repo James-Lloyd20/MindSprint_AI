@@ -3,7 +3,6 @@ using MindSprintAI_ASP.NET_MVC.Data.Entities;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Lưu điểm gốc, chỉ quy đổi và làm tròn một lần khi hiển thị (64C, 65C).
 public static class ScoreFormatter
 {
     private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
@@ -24,7 +23,6 @@ public static class ScoreFormatter
         _ => Math.Round(value, 2, MidpointRounding.AwayFromZero)
     };
 
-    // Ví dụ 11/15, thang 10, 2 chữ số → "7,33 (11/15)".
     public static string Format(decimal raw, decimal max, ScoreScale scale, RoundingMode mode)
     {
         if (max <= 0) return "Không chấm điểm";

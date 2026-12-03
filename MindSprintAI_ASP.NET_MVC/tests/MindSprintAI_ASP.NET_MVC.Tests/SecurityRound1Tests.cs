@@ -43,7 +43,6 @@ public class SecurityRound1PureTests
         var accessor = new HttpContextAccessor { HttpContext = http };
         Assert.Equal("https://rekal.example/Account/ForgotPassword", new EmailLinks(Config(), accessor).To("/Account/ForgotPassword"));
         Assert.Equal("http://evil.example/Account", new EmailLinks(new ConfigurationBuilder().Build(), accessor).To("/Account"));
-        // Các đường email còn lại cùng dùng helper, kể cả thông báo bảo mật 2FA/OAuth.
         foreach (var path in new[] { "Controllers/AccountController.cs", "Controllers/AccountTwoFactor.cs", "Services/NewDeviceService.cs" })
         {
             var source = File.ReadAllText(Path.Combine(Root, path));
@@ -147,7 +146,6 @@ public class SecurityRound1PureTests
     [Fact]
     public void S9_G0ChiChoPhepDungCauNguoiDungDaDuyet()
     {
-        // Câu báo S9 không được dùng chữ "máy chủ" (G0), không có ngoại lệ riêng.
         Assert.False(PlainLanguageAudit.HasJargon("MindSprint AI đang bận đọc nhiều file Excel cùng lúc. Hãy thử lại sau ít phút."));
         Assert.True(PlainLanguageAudit.HasJargon("Máy chủ đang đọc nhiều file Excel. Hãy thử lại sau ít phút."));
         Assert.Contains(PlainLanguageAudit.UserTexts("DeploymentSecurity.cs", "throw new BusinessException(\"IP không đúng\");"), PlainLanguageAudit.HasJargon);
@@ -258,7 +256,7 @@ public class SecurityRound1DbTests
         string token = "", nonce = "";
         Assert.NotNull(await reset.RequestAsync(user.Email!, (_, t, n) => { token = t; nonce = n; return "https://rekal.example/reset"; }));
         user.EmailConfirmed = false; Assert.True((await i.Users.UpdateAsync(user)).Succeeded);
-        Assert.Null(await emails.SendRegistrationAsync(user)); // Chung hạn 1 phút với thư đặt lại vừa gửi.
+        Assert.Null(await emails.SendRegistrationAsync(user));
         Assert.Null(await emails.SendRegistrationAsync(user));
         user.EmailConfirmed = true; Assert.True((await i.Users.UpdateAsync(user)).Succeeded);
         Assert.Null(await reset.RequestAsync(user.Email!.ToUpperInvariant(), (_, _, _) => throw new Exception("Không được dựng link mới")));

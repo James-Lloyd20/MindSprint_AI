@@ -27,7 +27,7 @@ public partial class AccountController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> DeviceChangeBell(bool enabled, [FromServices] ReminderService reminders)
     {
-        await reminders.SetLecturerBellEnabledAsync(UserId, NotificationType.DeviceChange, enabled); // (F11)
+        await reminders.SetLecturerBellEnabledAsync(UserId, NotificationType.DeviceChange, enabled);
         Success("Đã lưu tùy chọn chuông khi học viên xin chuyển thiết bị.");
         return RedirectToAction(nameof(Index));
     }
@@ -35,7 +35,7 @@ public partial class AccountController(
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ScreenLeaveBell(bool enabled, [FromServices] ReminderService reminders)
     {
-        await reminders.SetLecturerBellEnabledAsync(UserId, NotificationType.ScreenLeave, enabled); // (F11)
+        await reminders.SetLecturerBellEnabledAsync(UserId, NotificationType.ScreenLeave, enabled);
         Success("Đã lưu tùy chọn chuông khi học viên rời màn hình làm bài.");
         return RedirectToAction(nameof(Index));
     }
@@ -43,7 +43,7 @@ public partial class AccountController(
     [HttpPost]
     public async Task<IActionResult> SrsBell(bool enabled, [FromServices] ReminderService reminders)
     {
-        await reminders.SetSrsBellEnabledAsync(UserId, enabled); // (D5c)
+        await reminders.SetSrsBellEnabledAsync(UserId, enabled);
         Success("Đã lưu tùy chọn báo thẻ đến hạn ôn ở chuông.");
         return RedirectToAction(nameof(Index));
     }
@@ -59,10 +59,9 @@ public partial class AccountController(
     private static string Decode(string? code)
     {
         try { return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code ?? "")); }
-        catch (FormatException) { return ""; } // link bị sửa tay → coi như token sai
+        catch (FormatException) { return ""; }
     }
 
-    // (52, 55) token khôi phục/xác minh chỉ hiện khi thử ngay trên máy phát triển.
     public static bool CanShowDevLink(bool isDevelopment, IPAddress? remoteAddress) =>
         isDevelopment && remoteAddress != null
         && IPAddress.IsLoopback(remoteAddress.IsIPv4MappedToIPv6 ? remoteAddress.MapToIPv4() : remoteAddress);
@@ -101,7 +100,6 @@ public partial class AccountController(
         if (!AccountRateLimits.TryEmail(model.Email)) { ModelState.AddModelError("", AccountRateLimits.EmailBusy); return View(model); }
         if (!await VerifyAccountChallengeAsync()) return View(model);
         if (!ModelState.IsValid) return View(model);
-        // Pháp lý: 2 ô ở đây là của người gõ form; lần đồng ý của chủ email ghi khi họ đặt mật khẩu qua link (SetPasswordAsync).
         var user = new ApplicationUser { UserName = model.Email.Trim(), Email = model.Email.Trim(), DisplayName = model.DisplayName.Trim() };
         var result = await users.CreateAsync(user);
         if (!result.Succeeded)
@@ -196,7 +194,6 @@ public partial class AccountController(
         return Redirect("/");
     }
 
-    // Pháp lý C2: tài khoản tạo bằng Google lần đầu, khách cũ, hoặc chính sách vừa tăng phiên bản.
     [HttpGet, AllowGuest, AllowWithoutPolicy]
     public async Task<IActionResult> AcceptPolicy(string? returnUrl)
     {
@@ -214,7 +211,7 @@ public partial class AccountController(
         if (!ModelState.IsValid) { model.Updated = user.PolicyVersion != null; return View(model); }
         user.PolicyAcceptedAt = DateTime.UtcNow;
         user.PolicyVersion = LegalPolicy.CurrentVersion;
-        await users.UpdateAsync(user); // claim cũ còn tới lần kiểm phiên kế tiếp; cổng tự hỏi lại DB nên mở ngay
+        await users.UpdateAsync(user);
         return LocalRedirect(Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl! : "/");
     }
 
@@ -233,7 +230,6 @@ public partial class AccountController(
         var link = await passwordReset.RequestAsync(email ?? "", (userId, token, nonce) =>
             links.To(Url.Action(nameof(ResetPassword), "Account", new { userId, code = Encode(token), nonce })!));
         ShowDevLink(link);
-        // Không cho biết email có tồn tại hay không.
         return View("CheckEmail", "Nếu email có trong hệ thống, link đặt lại mật khẩu (hạn 30 phút) đã được gửi.");
     }
 
@@ -279,7 +275,7 @@ public partial class AccountController(
         ViewData["TwoFactor"] = await twoFactor.StatusAsync(user);
         ViewData["Passkeys"] = await passkeys.ListAsync(user);
         ViewData["ExternalLogins"] = await external.PageAsync(user);
-        ViewData["Devices"] = await devices.ListAsync(UserId, User); // (T6)
+        ViewData["Devices"] = await devices.ListAsync(UserId, User);
         ViewData["NextRenameAt"] = profile.NextRenameAt(user);
         ViewData["HasPassword"] = await users.HasPasswordAsync(user);
         return View(user);
@@ -288,7 +284,7 @@ public partial class AccountController(
     [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("account-post")]
     public async Task<IActionResult> DeleteDevice(long deviceId, [FromServices] DeviceSessionService devices)
     {
-        await devices.DeleteAsync(UserId, User, deviceId); // (T7) quyền và chặn xóa phiên hiện tại ở service.
+        await devices.DeleteAsync(UserId, User, deviceId);
         Success("Đã xóa thiết bị. Thiết bị đó sẽ bị đăng xuất trong khoảng 1 phút.");
         return RedirectToAction(nameof(Index));
     }
@@ -296,7 +292,7 @@ public partial class AccountController(
     [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("account-post")]
     public async Task<IActionResult> SignOutOtherDevices([FromServices] DeviceSessionService devices)
     {
-        await devices.DeleteAsync(UserId, User, null); // (T9)
+        await devices.DeleteAsync(UserId, User, null);
         Success("Đã xóa các thiết bị khác. Các thiết bị đó sẽ bị đăng xuất trong khoảng 1 phút.");
         return RedirectToAction(nameof(Index));
     }
@@ -309,7 +305,6 @@ public partial class AccountController(
         return View("CheckEmail", "Link xác nhận khóa bảo vệ (hạn 30 phút) đã được gửi tới email của bạn.");
     }
 
-    // (52) GET chỉ mở form: trình quét link email không được tự khóa tài khoản.
     [AllowAnonymous, HttpGet]
     public IActionResult ConfirmLock(string userId, string code, string nonce) => View(new LockConfirmationModel(userId, code, nonce));
 
@@ -322,7 +317,6 @@ public partial class AccountController(
         return View("Message", "Tài khoản đang tạm khóa để bảo vệ. Bạn có thể dùng Quên mật khẩu để mở khóa.");
     }
 
-    // Chỉ đổi màn hình chính, không đổi quyền (38A).
     [HttpPost]
     public async Task<IActionResult> SwitchMode()
     {

@@ -137,7 +137,6 @@ public class BoAnBoHocTests
         await h.Db.SaveChangesAsync();
         await HideAsync(h, s, admin);
         var id = await Service(h).RequestAsync(s.Quiz.StudySetId, "Xin xem lại", s.Lecturer);
-        // CSDL thử có thể có Admin của test khác: chỉ xét hai Admin của test này.
         Assert.True(await h.Db.Notifications.AnyAsync(n => n.Type == NotificationType.ContentReview && n.UserId == admin));
         Assert.False(await h.Db.Notifications.AnyAsync(n => n.Type == NotificationType.ContentReview && n.UserId == locked));
         await Assert.ThrowsAsync<ForbiddenException>(() => Service(h).GetAsync(id, locked));
@@ -181,7 +180,6 @@ public class BoAnBoHocPureTests
     [Fact]
     public void HienLaiFormKhiLoiTimDungTenTrang()
     {
-        // KeepFormOnErrorAsync gọi lại action GET từ action POST: View() không ghi tên sẽ tìm trang theo tên action POST (lỗi 500 đã gặp khi thử).
         var root = Tang8PureTests.Root;
         Assert.Contains("return View(nameof(Details), set);", File.ReadAllText(Path.Combine(root, "Controllers/StudySetsController.cs")));
         Assert.Contains("View(nameof(UnhideRequest), await unhide.GetAsync(id, UserId))", File.ReadAllText(Path.Combine(root, "Controllers/AdminController.cs")));
@@ -252,17 +250,15 @@ public class BoAnBoHocPureTests
     [Fact]
     public async Task TrangChuGiangVien_DuNhuQuizEdu_LoiTat_HanBai_CanXemTheoLop()
     {
-        // Trang chủ giảng viên QuizEdu (Home/Lecturer) gộp vào trang chủ nhóm: 3 lối tắt, bài đang mở có chế độ + hạn, "Cần xem" từng lớp có link.
         var teaching = new LecturerDashboard("Lan", "Chào buổi sáng",
             [new(7, "Kiểm tra chương 1", "Web – Nhóm 1", 2, 5, AssignmentMode.Test, new DateTime(2026, 11, 20, 2, 0, 0, DateTimeKind.Utc))],
             [new(3, "Web – Nhóm 1", 4, new ReviewWork(JoinRequests: 3, Manual: 1))]);
         var model = new HomeDashboard("Lan", "Chào buổi sáng", new DateOnly(2026, 11, 15), true, teaching, [], 0, [], 0, 0, [],
             new StudyStreak(0, 0, null), new StudyToday(0, 0, 0));
-        var html = WebUtility.HtmlDecode(await RenderAsync("Home", "Index", model)); // máy test mã hóa chữ có dấu thành &#x..;
+        var html = WebUtility.HtmlDecode(await RenderAsync("Home", "Index", model));
         foreach (var text in new[] { "Tạo bộ học", "Tạo lớp", "Giao bài", "#new-class-name", "Xem tất cả (1)",
             "Kiểm tra chương 1", "kết thúc", "2 đang làm · 5 đã nộp", "Cần xem", "4 việc chờ", "3 học viên xin vào lớp · 1 bài làm cần chấm tay" })
             Assert.Contains(text, html);
-        // Mỗi lớp trong "Cần xem" là một link bấm vào lớp (máy test không có bảng đường dẫn nên chỉ kiểm cấu trúc).
         Assert.Matches(@"class=""home-review"">\s*<li><a [^>]*><svg[^>]*>.*?</svg><span><strong>Web – Nhóm 1</strong>", html);
     }
 

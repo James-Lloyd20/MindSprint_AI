@@ -6,12 +6,10 @@ using ClosedXML.Excel;
 
 namespace MindSprintAI_ASP.NET_MVC.Services;
 
-// Lấy chữ từ tệp Word/PowerPoint/Excel như NotebookDocumentExtractor của nhóm (DOCX, PPTX, XLSX), không thêm thư viện:
-// DOCX/PPTX là tệp zip chứa XML (đoạn văn w:p / a:p, chữ w:t / a:t); XLSX đọc bằng ClosedXML đã có cho trang Nhập.
 public static class OfficeText
 {
     public static readonly string[] Types = [".docx", ".pptx", ".xlsx"];
-    private const long MaxXmlBytes = 30 * 1024 * 1024; // chặn tệp zip "nở" bất thường
+    private const long MaxXmlBytes = 30 * 1024 * 1024;
 
     public static string Extract(byte[] bytes, string ext)
     {
@@ -39,7 +37,7 @@ public static class OfficeText
             var mine = reader.Prefix == prefix;
             if (mine && reader.NodeType == XmlNodeType.Element && reader.LocalName == "t")
             {
-                text.Append(reader.ReadElementContentAsString()); // đã tự sang nút kế tiếp
+                text.Append(reader.ReadElementContentAsString());
                 more = !reader.EOF;
                 continue;
             }

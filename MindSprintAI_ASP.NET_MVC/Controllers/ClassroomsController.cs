@@ -15,7 +15,6 @@ public class ClassroomsController(ClassroomService classrooms, AssignmentService
 {
     public async Task<IActionResult> Index()
     {
-        // Chế độ Học viên: trang Lớp liệt kê lớp đã tham gia, không hiện phần tạo/dạy lớp của giảng viên.
         var me = signIn == null ? null : await signIn.UserManager.GetUserAsync(User);
         var learner = me != null && me.CurrentMode != UserMode.Lecturer;
         ViewData["LearnerMode"] = learner;
@@ -143,7 +142,7 @@ public class ClassroomsController(ClassroomService classrooms, AssignmentService
         }
         if (resolved.TargetType == JoinCodeTarget.Assignment && (User.Identity?.IsAuthenticated != true || GuestAccess.IsGuest(User)))
         {
-            var entryOk = false; // bài đã đóng/không vào được thì không hỏi tên khách nữa
+            var entryOk = false;
             try
             {
                 var token = Request.Cookies[GuestService.CookieName];
@@ -156,10 +155,8 @@ public class ClassroomsController(ClassroomService classrooms, AssignmentService
                     await ChallengeAsync();
                     return View();
                 }
-                // Pháp lý C3: khách mới, hoặc khách cũ vào bài chưa từng vào, phải tick ô đồng ý; GuestService ghi lại lúc đồng ý.
                 if (!acceptPolicy && await guests.NeedsConsentAsync(resolved.TargetId, token))
                 {
-                    // Lần đầu khách cũ tới bài mới chưa thấy ô nên chưa báo lỗi; khách mới thì đã thấy ô cạnh ô tên.
                     if (resumed == null || Request.Form.ContainsKey("acceptPolicyShown"))
                         ModelState.AddModelError("", "Hãy tick vào ô đồng ý để tiếp tục.");
                     ViewData["GuestNameRequired"] = resumed == null;
@@ -200,18 +197,16 @@ public class ClassroomsController(ClassroomService classrooms, AssignmentService
                 break;
             default:
                 Success("Đã vào lớp.");
-                // Góp ý 17/11: vào lớp xong thì mở luôn trang lớp (bài được giao, xếp hạng), không về trang Luyện tập chung.
                 if (result.ClassroomId is { } joined) return RedirectToAction(nameof(Room), new { id = joined });
                 break;
         }
         return RedirectToAction("Index", "Learn");
     }
 
-    // Trang lớp của học viên (góp ý 17/11): bài của lớp với nút vào bài ngay (không cần mã 8 số), xếp hạng, thành viên.
     public async Task<IActionResult> Room(int id, [FromServices] AttemptService attempts, [FromServices] RankingService ranking)
     {
         if (await classrooms.IsLecturerAsync(id, UserId)) return RedirectToAction(nameof(Details), new { id });
-        var room = await classrooms.MemberNamesAsync(id, UserId);   // chỉ thành viên đang học
+        var room = await classrooms.MemberNamesAsync(id, UserId);
         ViewData["Assignments"] = (await assignments.ListForLearnerAsync(UserId)).Where(a => a.ClassroomId == id).ToList();
         ViewData["Participations"] = await attempts.ListMyParticipationsAsync(UserId);
         ViewData["Ranking"] = await ranking.ForClassAsync(id, UserId);

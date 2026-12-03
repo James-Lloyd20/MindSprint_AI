@@ -18,7 +18,6 @@ public class Tang3ExcelTests
 
     private static List<ImportRow> Read(byte[] file) => T.Read(new MemoryStream(file), "mau.xlsx");
 
-    // Ghi một câu vào dòng row; cột theo chỉ số 0 của T.Headers.
     private static void Put(IXLWorksheet s, int row, params (int Col, string Value)[] cells)
     {
         foreach (var (col, value) in cells) s.Cell(row, col + 1).Value = value;
@@ -32,10 +31,10 @@ public class Tang3ExcelTests
         Assert.All(rows, r => Assert.Null(r.Error));
         Assert.Equal(5, rows.Count(r => r.Question != null));
         Assert.Equal(2, rows.Count(r => r.Card != null));
-        Assert.All(rows, r => Assert.True(r.Row >= T.FirstDataRow)); // dòng 2 là dòng gợi ý, không phải dữ liệu
+        Assert.All(rows, r => Assert.True(r.Row >= T.FirstDataRow));
         var q = rows.Where(r => r.Question != null).Select(r => r.Question!).ToList();
         Assert.Equal(QuestionType.SingleChoice, q[0].Type); Assert.True(q[0].Options[2].IsCorrect); Assert.Equal(30, q[0].TimeLimitSeconds);
-        Assert.Equal([0, 2], q[1].Options.Where(o => o.IsCorrect).Select(o => o.OrderIndex)); // ví dụ ghi bằng chữ A,C
+        Assert.Equal([0, 2], q[1].Options.Where(o => o.IsCorrect).Select(o => o.OrderIndex));
         Assert.True(q[2].AcceptNoDiacritics); Assert.Equal(2, q[2].Blanks[0].Answers.Count);
         Assert.Equal(2, q[3].Blanks.Count); Assert.True(q[3].AcceptAnyBlankOrder); Assert.Equal(BlankScoring.PerBlank, q[3].BlankScoring);
         Assert.Equal(3.14m, q[4].NumberAnswer); Assert.Equal(0.01m, q[4].NumberTolerance);
@@ -54,7 +53,7 @@ public class Tang3ExcelTests
     }
 
     [Theory]
-    [InlineData("1,3")] [InlineData("A,C")] [InlineData("a; 3")] [InlineData("1 C")] [InlineData("1.3")] // 1.3: Excel máy Việt Nam đổi "1,3" thành số
+    [InlineData("1,3")] [InlineData("A,C")] [InlineData("a; 3")] [InlineData("1 C")] [InlineData("1.3")]
     public void DapAnDungNhanCaSoLanChu(string correct)
     {
         var file = Edit(s => Put(s, 10, (T.Prompt, "Chọn hai"), (T.Type, "Chọn nhiều"), (2, "Một"), (3, "Hai"), (4, "Ba"), (T.Correct, correct)));
