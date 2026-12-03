@@ -1,0 +1,6 @@
+/* Trang thử REST API (/api-docs) */
+body { margin: 0; font-family: system-ui, sans-serif; }
+.api-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid #ddd; }
+.api-top .b-back { display: inline-flex; align-items: center; gap: 6px; color: #3b5b1a; font-weight: 600; text-decoration: none; }
+.api-top .b-back-icon { width: 16px; height: 16px; transform: rotate(180deg); }
+.api-top p { margin: 0; font-size: 14px; color: #555; }

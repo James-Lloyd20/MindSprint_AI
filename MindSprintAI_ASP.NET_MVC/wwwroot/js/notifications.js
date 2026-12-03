@@ -5,7 +5,7 @@
     let stopped = false;
     async function refresh() {
         try {
-            const response = await fetch('/Notifications/Count', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            const response = await fetch('/api/v1/notifications/unread-count', { headers: { Accept: 'application/json' }, cache: 'no-store' });
             if (!response.ok) return;
             const data = await response.json();
             badge.textContent = String(data.unread);

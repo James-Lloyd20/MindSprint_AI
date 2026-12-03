@@ -153,6 +153,16 @@ public class BusinessExceptionFilter(ITempDataDictionaryFactory tempData, AuditL
         var http = context.HttpContext;
         // fetch từ trang (kèm header mã chống giả mạo) luôn nhận lỗi JSON: "mở câu" xin HTML nhưng không được chuyển hướng
         // về trang trước, nếu không play.js sẽ chèn nguyên trang vào chỗ câu hỏi.
+        // REST API v1: lỗi theo ProblemDetails (RFC 7807). "Không tìm thấy…" → 404, không có quyền → 403, còn lại → 400.
+        if (context.ActionDescriptor.EndpointMetadata.OfType<ApiControllerAttribute>().Any() && context.Exception is BusinessException or ForbiddenException)
+        {
+            var code = context.Exception is ForbiddenException ? 403 : context.Exception.Message.StartsWith("Không tìm thấy", StringComparison.Ordinal) ? 404 : 400;
+            context.Result = new ObjectResult(new ProblemDetails { Status = code, Detail = context.Exception.Message,
+                Title = code == 403 ? "Không có quyền" : code == 404 ? "Không tìm thấy" : "Yêu cầu không hợp lệ" })
+            { StatusCode = code, ContentTypes = { "application/problem+json" } };
+            context.ExceptionHandled = true;
+            return;
+        }
         var wantsJson = http.Request.Headers.Accept.ToString().Contains("application/json")
             || http.Request.Headers.ContainsKey("RequestVerificationToken");
         switch (context.Exception)

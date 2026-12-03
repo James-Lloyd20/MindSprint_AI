@@ -59,13 +59,14 @@
             const cards = [...list.querySelectorAll('.kanban-card')].filter(c => c !== dragged);
             const position = target ? cards.indexOf(target) : cards.length;
             clear();
-            const body = new URLSearchParams({ status: list.dataset.status, position });
-            const res = await fetch(`${document.querySelector(".kanban-board").dataset.move}/${dragged.dataset.id}`, {
-                method: 'POST', body, headers: { 'Accept': 'application/json', 'RequestVerificationToken': token }
+            // Kéo thả gọi REST API: PATCH /api/v1/tasks/{id}/move (cùng KanbanService với trang web).
+            const res = await fetch(`/api/v1/tasks/${dragged.dataset.id}/move`, {
+                method: 'PATCH', body: JSON.stringify({ status: list.dataset.status, position }),
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'RequestVerificationToken': token }
             }).catch(() => null);
             if (res?.ok) { location.reload(); return; } // shortcut: tải lại để số đếm/nút mũi tên khớp DB; đổi sang vẽ lại tại chỗ nếu bảng dài
             const err = await res?.json().catch(() => null);
-            status.textContent = err?.error ?? 'Không chuyển được công việc, bạn thử lại nhé.';
+            status.textContent = err?.detail ?? err?.error ?? 'Không chuyển được công việc, bạn thử lại nhé.';
             status.dataset.type = 'error';
         });
     });

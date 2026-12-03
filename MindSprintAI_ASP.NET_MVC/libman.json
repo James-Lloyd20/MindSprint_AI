@@ -5,12 +5,24 @@
     {
       "library": "microsoft-signalr@8.0.7",
       "destination": "wwwroot/lib/microsoft-signalr/",
-      "files": [ "signalr.min.js" ]
+      "files": [
+        "signalr.min.js"
+      ]
     },
     {
       "library": "qrcode-generator@1.4.4",
       "destination": "wwwroot/lib/qrcode-generator/",
-      "files": [ "qrcode.js" ]
+      "files": [
+        "qrcode.js"
+      ]
+    },
+    {
+      "library": "swagger-ui@5.17.14",
+      "destination": "wwwroot/lib/swagger-ui/",
+      "files": [
+        "swagger-ui-bundle.js",
+        "swagger-ui.css"
+      ]
     }
   ]
 }

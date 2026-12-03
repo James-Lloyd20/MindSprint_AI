@@ -330,11 +330,13 @@ public sealed class AdminTwoFactorMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, UserManager<ApplicationUser> users)
     {
-        if (context.Request.Path.StartsWithSegments("/Admin") && context.User.Identity?.IsAuthenticated == true)
+        var api = context.Request.Path.StartsWithSegments("/api/v1/admin"); // API quản trị cũng bắt buộc 2 lớp như trang /Admin
+        if ((api || context.Request.Path.StartsWithSegments("/Admin")) && context.User.Identity?.IsAuthenticated == true)
         {
             var user = await users.GetUserAsync(context.User);
             if (user is { IsSystemAdmin: true, IsGuest: false } && !await TwoFactorService.HasStrongMethodAsync(users, user))
             {
+                if (api) { context.Response.StatusCode = 403; await context.Response.WriteAsJsonAsync(new { title = "Cần bật xác thực 2 lớp", status = 403 }); return; }
                 context.Response.Redirect("/Account/SetupAuthenticator?adminRequired=true"); return;
             }
         }

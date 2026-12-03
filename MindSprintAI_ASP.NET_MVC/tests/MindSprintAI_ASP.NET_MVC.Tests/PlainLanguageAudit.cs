@@ -32,7 +32,9 @@ internal static class PlainLanguageAudit
         // generated migrations, tests, vendor libraries and reference UI are developer inputs.
         foreach (var dir in new[] { "Views", "Controllers", "Services", "Models", "Hubs", "Data/Entities", "wwwroot/js" })
             foreach (var path in Directory.EnumerateFiles(Path.Combine(root, dir), "*", SearchOption.AllDirectories)
-                .Where(p => new[] { ".cshtml", ".cs", ".js", ".html" }.Contains(Path.GetExtension(p))))
+                .Where(p => new[] { ".cshtml", ".cs", ".js", ".html" }.Contains(Path.GetExtension(p)))
+                // (03/12) REST API v1 và trang tài liệu /api-docs dành cho lập trình viên gọi hệ thống, không phải chữ cho học viên/GV.
+                .Where(p => !p.Replace('\\', '/').Contains("Controllers/Api/") && !p.Replace('\\', '/').Contains("Views/ApiDocs/")))
                 yield return path;
         foreach (var path in Directory.EnumerateFiles(root, "*.cs")) yield return path;
     }

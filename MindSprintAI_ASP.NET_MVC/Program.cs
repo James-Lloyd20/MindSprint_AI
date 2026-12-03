@@ -98,6 +98,13 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.LoginPath = "/Account/Login";
     o.AccessDeniedPath = "/Account/Login";
     o.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
+    // REST API: chưa đăng nhập trả 401 thay vì chuyển sang trang đăng nhập.
+    o.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api")) context.Response.StatusCode = 401;
+        else context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 // Yêu cầu fetch (trả lời câu hỏi) gửi token chống giả mạo qua header này.
 builder.Services.AddAntiforgery(o =>
@@ -136,6 +143,8 @@ builder.Services.AddScoped<TwoFactorService>();
 builder.Services.AddScoped<PasskeyService>();
 builder.Services.AddScoped<ExternalLoginService>();
 builder.Services.AddScoped<ProfileService>();
+MindSprintAI_ASP.NET_MVC.Controllers.Api.OpenApiSetup.AddMindSprintOpenApi(builder.Services); // tài liệu REST API v1
+builder.Services.AddScoped<MindSprintAI_ASP.NET_MVC.Controllers.Api.UserManagerAccessor>();
 builder.Services.AddScoped<AvatarService>();
 builder.Services.AddScoped<JoinCodeGuardService>();
 builder.Services.AddScoped<AccountLockService>();
@@ -250,6 +259,7 @@ app.UseMiddleware<AuditScopeMiddleware>();
 app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ErrorPage.WriteAsync, SuppressDiagnosticsCallback = _ => true });
 app.UseMiddleware<RequestExceptionCaptureMiddleware>();
 // 404/403 rỗng khi mở trang -> trang "Không tìm thấy trang" / "Không có quyền" (ErrorPage.WantsStatusPage); tệp tĩnh, fetch/JSON giữ mã trơn.
+app.MapOpenApi("/api/v1/openapi.json");
 app.UseStatusCodePages(status => ErrorPage.WantsStatusPage(status.HttpContext)
     ? ErrorPage.WriteStatusPageAsync(status.HttpContext) : Task.CompletedTask);
 // Configure the HTTP request pipeline.
