@@ -1,0 +1,12 @@
+{
+  "name": "kiem-thu-trinh-duyet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node run.cjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.49.1"
+  }
+}
