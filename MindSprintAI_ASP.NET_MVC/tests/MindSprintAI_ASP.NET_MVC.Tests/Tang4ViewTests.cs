@@ -46,6 +46,16 @@ public class Tang4ViewTests
         return writer.ToString();
     }
 
+    [Fact]
+    public async Task XemTruocTheAiKhongHienBangCauHoiRongVaTieuDeKhongXuongDong()
+    {
+        var html = WebUtility.HtmlDecode(await Render("Import", "Preview", new ImportPreview { FileName = "Thẻ ghi nhớ tạo bằng AI", NewSetTitle = "LAMO",
+            Rows = [new() { Sheet = "Flashcard", Row = 3, Values = ["Câu hỏi", "Đáp án"] }] }));
+        Assert.DoesNotContain("CauHoi (câu hỏi)", html);
+        Assert.Contains("Flashcard (thẻ ghi nhớ)", html);
+        Assert.Contains("<tr class=\"text-nowrap\"><th>Nhập</th>", html);
+    }
+
     [Theory]
     [InlineData(false), InlineData(true)]
     public async Task OnTapLamChuChiHienPhanHoiCauDaTraLoi(bool answered)

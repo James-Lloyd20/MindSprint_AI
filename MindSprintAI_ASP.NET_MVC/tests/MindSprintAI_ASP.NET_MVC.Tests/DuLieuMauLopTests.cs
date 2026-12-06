@@ -67,6 +67,35 @@ public class DuLieuMauLopTests : IDisposable
     }
 
     [Fact]
+    public async Task DangTaoDuLieuMauThiTheoDoiNenBoQuaLuotCuaTaiKhoanMau()
+    {
+        using var h = new Harness(); var s = await h.ScenarioAsync();
+        var real = await h.Attempts.StartAsync(s.Assignment.Id, s.Student, true);
+        var demoId = await h.UserAsync("Học viên mẫu");
+        var demoUser = (await h.Db.Users.FindAsync(demoId))!;
+        demoUser.Email = $"thu-{Guid.NewGuid():N}@{ClassDemoSeedService.Domain}";
+        await h.Db.SaveChangesAsync();
+        try
+        {
+            await h.Classrooms.JoinByCodeAsync(s.ClassCode, demoId);
+            var demo = await h.Attempts.StartAsync(s.Assignment.Id, demoId, true);
+            long[] mine = [real.Id, demo.Id];
+            foreach (var a in await h.Db.Attempts.Where(x => mine.Contains(x.Id)).ToListAsync())
+            { a.MonitorScreen = true; a.DeviceConsentAt = a.StartedAt; a.DeadlineAt = h.Clock.UtcNow.AddMinutes(-1); }
+            await h.Db.SaveChangesAsync();
+
+            Assert.Equal(mine.Order(), (await ScreenMonitorWorker.DueAsync(h.Db, h.Clock.UtcNow, skipDemo: false)).Where(mine.Contains).Order());
+            Assert.Equal([real.Id], (await ScreenMonitorWorker.DueAsync(h.Db, h.Clock.UtcNow, skipDemo: true)).Where(mine.Contains));
+        }
+        finally
+        {
+            h.Db.ChangeTracker.Clear();
+            (await h.Db.Users.FindAsync(demoId))!.Email = $"{Guid.NewGuid():N}@test.vn";
+            await h.Db.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
     public async Task TaoDuLieuMau_DuCacTruongHop_RoiXoaSach()
     {
         using var h = new Harness();

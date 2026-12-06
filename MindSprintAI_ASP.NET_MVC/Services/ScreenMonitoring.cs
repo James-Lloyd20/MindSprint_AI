@@ -226,12 +226,8 @@ public sealed class ScreenMonitorWorker(IServiceScopeFactory scopes, ILogger<Scr
                     scope.ServiceProvider.GetRequiredService<AuditLog>().Attach();
                     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                     var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-                    var ids = await db.Attempts.Where(a => a.MonitorScreen && a.DeviceConsentAt != null
-                        && (a.Status == AttemptStatus.InProgress || a.Status == AttemptStatus.Paused)
-                        && ((a.MonitorHeartbeatAt ?? a.StartedAt) <= now.AddSeconds(-45)
-                                && !a.ScreenLeaves.Any(l => l.Kind == ScreenLeaveKind.SignalLoss && l.EndedAt == null)
-                            || a.ScreenLeaves.Any(l => l.EndedAt == null && !l.Counted && l.Kind != ScreenLeaveKind.SignalLoss && l.StartedAt <= now.AddSeconds(-2))
-                            || a.DeadlineAt <= now)).Select(a => a.Id).ToListAsync(stoppingToken);
+                    var seeding = scope.ServiceProvider.GetService<DemoJobRunner>()?.Current is { Running: true };
+                    var ids = await DueAsync(db, now, seeding, stoppingToken);
                     foreach (var id in ids)
                     {
                         await scope.ServiceProvider.GetRequiredService<AttemptService>().CheckScreenAsync(id);
@@ -244,4 +240,14 @@ public sealed class ScreenMonitorWorker(IServiceScopeFactory scopes, ILogger<Scr
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
     }
+
+    public static Task<List<long>> DueAsync(AppDbContext db, DateTime now, bool skipDemo, CancellationToken cancellationToken = default) =>
+        db.Attempts.Where(a => a.MonitorScreen && a.DeviceConsentAt != null
+            && (a.Status == AttemptStatus.InProgress || a.Status == AttemptStatus.Paused)
+            && ((a.MonitorHeartbeatAt ?? a.StartedAt) <= now.AddSeconds(-45)
+                    && !a.ScreenLeaves.Any(l => l.Kind == ScreenLeaveKind.SignalLoss && l.EndedAt == null)
+                || a.ScreenLeaves.Any(l => l.EndedAt == null && !l.Counted && l.Kind != ScreenLeaveKind.SignalLoss && l.StartedAt <= now.AddSeconds(-2))
+                || a.DeadlineAt <= now)
+            && (!skipDemo || a.Participant.User == null || a.Participant.User.Email == null || !a.Participant.User.Email.EndsWith("@" + ClassDemoSeedService.Domain)))
+            .Select(a => a.Id).ToListAsync(cancellationToken);
 }

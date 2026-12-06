@@ -14,11 +14,11 @@ else { <a class="btn btn-sm b-back" asp-controller="Import" asp-action="Index" a
         <button class="btn btn-primary" disabled="@(!Model.Rows.Any(r => r.Include) || Model.Rows.Any(r => r.Include && r.Error != null))">Lưu các dòng đã chọn</button>
         @if (Model.QuizId != 0) { <a class="btn btn-outline-secondary" asp-controller="Import" asp-action="Index" asp-route-id="@Model.QuizId">Tải lại file</a> }
     </div>
-    @foreach (var sheet in new[] { "CauHoi", "Flashcard" })
+    @foreach (var sheet in new[] { "CauHoi", "Flashcard" }.Where(s => Model.Rows.Any(r => r.Sheet == s)))
     {
         var headers = sheet == "CauHoi" ? ExcelTemplate.Headers : ExcelTemplate.CardHeaders;
         <h2 class="h5">@(sheet == "CauHoi" ? "CauHoi (câu hỏi)" : "Flashcard (thẻ ghi nhớ)")</h2>
-        <div class="table-responsive mb-3"><table class="table table-sm align-middle"><thead><tr><th>Nhập</th><th>Dòng / lỗi</th>@foreach (var header in headers) { <th>@header</th> }</tr></thead><tbody>
+        <div class="table-responsive mb-3"><table class="table table-sm align-middle"><thead><tr class="text-nowrap"><th>Nhập</th><th>Dòng / lỗi</th>@foreach (var header in headers) { <th>@header</th> }</tr></thead><tbody>
         @for (var i = 0; i < Model.Rows.Count; i++)
         {
             var row = Model.Rows[i];
